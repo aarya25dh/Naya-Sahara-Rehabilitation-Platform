@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader, StatCard } from '../components/ui.jsx'
-import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, MEMBER_AVATAR_OPTIONS } from '../config/images.js'
+import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, MEMBER_AVATAR_OPTIONS, normalizeAvatarId, getAvatarSrc } from '../config/images.js'
 import { tx } from '../i18n.js'
 
 function MemberProfileModal({ open, onClose, profile, onSave, language }) {
   const [nickname, setNickname] = useState(profile?.nickname || '')
-  const [avatarId, setAvatarId] = useState(profile?.avatarId || 'avatar1')
+  const [avatarId, setAvatarId] = useState(normalizeAvatarId(profile?.avatarId))
   const [district, setDistrict] = useState(profile?.district || 'Lalitpur')
   const [interestsText, setInterestsText] = useState(
     Array.isArray(profile?.interests) ? profile.interests.join(', ') : '',
@@ -55,7 +55,7 @@ function MemberProfileModal({ open, onClose, profile, onSave, language }) {
         <Field label={tx(language, 'Choose your illustrated avatar', 'आफ्नो चित्रित अवतार छान्नुहोस्')}>
           <div className="avatar-picker-grid">
             {MEMBER_AVATAR_OPTIONS.map((avatar) => {
-              const isSelected = avatarId === avatar.id
+              const isSelected = normalizeAvatarId(avatarId) === avatar.id
               return (
                 <button
                   className={`avatar-choice-card ${isSelected ? 'avatar-choice-selected' : ''}`}
@@ -766,7 +766,7 @@ function PlatformAdminHome({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
               {associatedMembers.map((member) => {
-                const avatar = MEMBER_AVATAR_OPTIONS.find((a) => a.id === member.avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+                const avatar = getAvatarSrc(member.avatarId)
 
                 return (
                   <div
@@ -878,8 +878,7 @@ function MemberHome({
     joinedDate: '',
   }
 
-  const avatarSrc =
-    MEMBER_AVATAR_OPTIONS.find((item) => item.id === profile.avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+  const avatarSrc = getAvatarSrc(profile.avatarId)
 
   // Filter approved and published notices only for public/member safety
   const approvedNgoNotices = notices.filter(

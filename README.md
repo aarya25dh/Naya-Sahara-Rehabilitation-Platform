@@ -39,7 +39,7 @@ Naya Sahara helps bridge fragmented rehabilitation, training, legal-aid, and emp
 
 - **No email or phone required for women:** Women register via an NGO-issued one-time 72-hour handover code, choose a unique nickname, password, and illustrated avatar, and sign in via backend custom-token verification.
 - **No sensitive case/medical/legal records:** The MVP does not store incarceration histories, court files, offence details, medical diagnoses, children's names, or guardian details.
-- **Merged Notices (no separate Opportunities page):** Jobs, training, financial aid, workshops, education, and rehabilitation programs are categories inside **NGO Notices**.
+- **Merged Notices:** Jobs, training, financial aid, workshops, education, and rehabilitation programs are categories inside **NGO Notices**.
 - **Opt-in Community Directory (no public wall/groups):** **Your Community** displays only opted-in pseudonymous profiles and lets women send 1:1 message requests.
 - **Request-gated text-only chat:** Recipients must accept a message request before a conversation opens; authorization relies on Firebase Auth participant UIDs.
 - **Human-gated public-content AI:** AI translation/simplification/extraction runs only on public notice text and requires Platform Admin approval before publication. Never send private member data or chat messages to AI.
@@ -66,10 +66,9 @@ frontend/
     i18n.js               # Nepali / English helper
     styles.css
   package.json
-backend/
-  firebase.json
-  firestore.rules         # Default-deny until reviewed & deployed
-  firestore.indexes.json
+firebase.json              # Firebase project configuration
+firestore.rules            # Default-deny until reviewed & deployed
+firestore.indexes.json
 Spec-First/               # Product specifications & architecture plans (see spec.md)
 IMAGE_ASSETS.md           # Complete local image asset manifest & alt-text spec
 ```

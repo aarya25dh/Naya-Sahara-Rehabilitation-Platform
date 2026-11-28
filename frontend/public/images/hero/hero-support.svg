@@ -1,0 +1,397 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="100%" height="100%" role="img" aria-label="Women supporting women in community solidarity across Nepal">
+  <defs>
+    <!-- Background Sky Gradient -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5eef8" />
+      <stop offset="45%" stop-color="#fff8f2" />
+      <stop offset="85%" stop-color="#faeee5" />
+      <stop offset="100%" stop-color="#f2e6dc" />
+    </linearGradient>
+
+    <!-- Sun Glow Gradient -->
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9e6" stop-opacity="1" />
+      <stop offset="40%" stop-color="#fcebc7" stop-opacity="0.85" />
+      <stop offset="70%" stop-color="#fbd6a5" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#f7c89b" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Mountain Layer 1 -->
+    <linearGradient id="mountFar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e2d4e8" />
+      <stop offset="100%" stop-color="#c9b3d4" />
+    </linearGradient>
+
+    <!-- Mountain Layer 2 -->
+    <linearGradient id="mountMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b695c4" />
+      <stop offset="100%" stop-color="#916a9e" />
+    </linearGradient>
+
+    <!-- Mountain Layer 3 - Green Foothills -->
+    <linearGradient id="hillsGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5fa386" />
+      <stop offset="100%" stop-color="#2f6b55" />
+    </linearGradient>
+
+    <!-- Foreground Terraced Ground -->
+    <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dfcaa6" />
+      <stop offset="60%" stop-color="#caa77a" />
+      <stop offset="100%" stop-color="#997750" />
+    </linearGradient>
+
+    <!-- Warm Path Gradient -->
+    <linearGradient id="pathGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#faebda" />
+      <stop offset="50%" stop-color="#f7d5bc" />
+      <stop offset="100%" stop-color="#e8b195" />
+    </linearGradient>
+
+    <!-- Plum Robe / Sari -->
+    <linearGradient id="plumSari" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7a4781" />
+      <stop offset="60%" stop-color="#552a5b" />
+      <stop offset="100%" stop-color="#3c1941" />
+    </linearGradient>
+
+    <!-- Green Kurti / Shawl -->
+    <linearGradient id="greenSari" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3d8b6e" />
+      <stop offset="70%" stop-color="#245d48" />
+      <stop offset="100%" stop-color="#194032" />
+    </linearGradient>
+
+    <!-- Peach / Coral Shawl -->
+    <linearGradient id="peachSari" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f29574" />
+      <stop offset="70%" stop-color="#d46b45" />
+      <stop offset="100%" stop-color="#a84928" />
+    </linearGradient>
+
+    <!-- Gold Accent -->
+    <linearGradient id="goldAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe17d" />
+      <stop offset="100%" stop-color="#d99b26" />
+    </linearGradient>
+
+    <!-- Shelter Building Gradient -->
+    <linearGradient id="shelterGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#593262" />
+      <stop offset="100%" stop-color="#412148" />
+    </linearGradient>
+
+    <!-- Roof Gradient -->
+    <linearGradient id="roofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a8523b" />
+      <stop offset="100%" stop-color="#733221" />
+    </linearGradient>
+
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#331b3b" flood-opacity="0.15" />
+    </filter>
+  </defs>
+
+  <!-- Sky Canvas -->
+  <rect width="800" height="600" fill="url(#skyGrad)" />
+
+  <!-- Rising Sun and Dawn Rays -->
+  <circle cx="510" cy="200" r="140" fill="url(#sunGlow)" />
+  <circle cx="510" cy="200" r="64" fill="#fff7e0" opacity="0.9" />
+  <circle cx="510" cy="200" r="50" fill="#fffaee" />
+
+  <!-- Sun Beams (Subtle geometric polygons) -->
+  <g opacity="0.16" fill="#fbd6a5">
+    <polygon points="510,200 420,0 470,0" />
+    <polygon points="510,200 560,0 620,0" />
+    <polygon points="510,200 680,20 740,60" />
+    <polygon points="510,200 750,140 800,180" />
+    <polygon points="510,200 300,50 350,20" />
+  </g>
+
+  <!-- Far Snow-Capped Himalayan Peaks -->
+  <g id="distantHimalayas" opacity="0.75">
+    <polygon points="120,240 210,130 290,240" fill="url(#mountFar)" />
+    <polygon points="190,154 210,130 230,158 220,165 210,160 200,166" fill="#ffffff" opacity="0.9" />
+
+    <polygon points="260,240 370,110 480,240" fill="url(#mountFar)" />
+    <polygon points="340,145 370,110 400,146 385,155 370,148 355,156" fill="#ffffff" opacity="0.9" />
+
+    <polygon points="450,250 560,125 670,250" fill="url(#mountFar)" />
+    <polygon points="530,158 560,125 590,160 575,168 560,162 545,170" fill="#ffffff" opacity="0.9" />
+
+    <polygon points="630,260 720,150 800,260" fill="url(#mountFar)" />
+    <polygon points="695,182 720,150 745,184 735,190 720,186 705,192" fill="#ffffff" opacity="0.9" />
+  </g>
+
+  <!-- Mid-Range Rolling Hills -->
+  <path d="M0,310 Q140,220 300,270 T620,260 Q720,250 800,280 L800,600 L0,600 Z" fill="url(#mountMid)" opacity="0.8" />
+  <path d="M0,340 Q180,270 380,310 T760,300 L800,310 L800,600 L0,600 Z" fill="url(#hillsGrad)" opacity="0.95" />
+
+  <!-- Terraced Land & Sloping Ground -->
+  <path d="M0,410 C160,360 320,380 480,390 C620,400 720,380 800,390 L800,600 L0,600 Z" fill="#448168" />
+  <path d="M0,450 C180,420 360,430 540,440 C680,450 750,440 800,450 L800,600 L0,600 Z" fill="#2d5e4a" />
+
+  <!-- Gentle Sunlit Road / Pathway of New Beginnings -->
+  <path d="M120,600 C220,530 320,470 410,430 C470,405 510,395 530,390 L560,390 C540,405 480,430 390,480 C270,550 190,600 120,600 Z" fill="url(#pathGrad)" opacity="0.9" />
+
+  <!-- Community Support Center / Haven Architecture (Left Background) -->
+  <g id="communityShelter" transform="translate(40, 260)">
+    <!-- Main building body -->
+    <rect x="0" y="80" width="170" height="150" rx="4" fill="url(#shelterGrad)" />
+
+    <!-- Traditional Nepali Pagoda Roof Upper -->
+    <polygon points="-15,80 85,30 185,80" fill="url(#roofGrad)" />
+    <!-- Roof finial (Gajur) -->
+    <polygon points="82,30 85,15 88,30" fill="url(#goldAccent)" />
+    <circle cx="85" cy="14" r="3" fill="#ffe17d" />
+
+    <!-- Overhanging eave bracket -->
+    <rect x="-10" y="78" width="190" height="6" rx="2" fill="#5c2618" />
+
+    <!-- Warm Glowing Arched Doorway (Always Open) -->
+    <path d="M60,230 L60,160 C60,145 110,145 110,160 L110,230 Z" fill="#ffe8be" />
+    <path d="M66,230 L66,163 C66,152 104,152 104,163 L104,230 Z" fill="#fff7e0" />
+
+    <!-- Arched Windows with warm light -->
+    <g fill="#ffe8be">
+      <path d="M18,125 C18,115 42,115 42,125 L42,150 L18,150 Z" />
+      <path d="M128,125 C128,115 152,115 152,125 L152,150 L128,150 Z" />
+    </g>
+    <!-- Window wooden grilles -->
+    <line x1="30" y1="117" x2="30" y2="150" stroke="#412148" stroke-width="2" />
+    <line x1="18" y1="135" x2="42" y2="135" stroke="#412148" stroke-width="2" />
+    <line x1="140" y1="117" x2="140" y2="150" stroke="#412148" stroke-width="2" />
+    <line x1="128" y1="135" x2="152" y2="135" stroke="#412148" stroke-width="2" />
+
+    <!-- Welcome Lantern / Diya on post -->
+    <rect x="180" y="160" width="6" height="70" fill="#3c1941" />
+    <circle cx="183" cy="155" r="12" fill="#fbd6a5" opacity="0.6" />
+    <circle cx="183" cy="155" r="7" fill="#fffaee" />
+    <path d="M178,162 L188,162 L185,168 L181,168 Z" fill="#d99b26" />
+  </g>
+
+  <!-- Rhododendron Flowers / Trees (Lali Gurans) on Hillsides -->
+  <g id="rhododendronBushes">
+    <!-- Left tree -->
+    <ellipse cx="230" cy="380" rx="36" ry="28" fill="#245d48" />
+    <circle cx="215" cy="370" r="9" fill="#c73852" />
+    <circle cx="235" cy="365" r="8" fill="#e04a66" />
+    <circle cx="245" cy="380" r="8" fill="#c73852" />
+    <circle cx="225" cy="385" r="7" fill="#d9435f" />
+
+    <!-- Right mid tree -->
+    <ellipse cx="640" cy="380" rx="42" ry="32" fill="#2d5e4a" />
+    <circle cx="625" cy="370" r="10" fill="#c73852" />
+    <circle cx="650" cy="365" r="9" fill="#e04a66" />
+    <circle cx="660" cy="380" r="9" fill="#d9435f" />
+    <circle cx="635" cy="388" r="8" fill="#c73852" />
+  </g>
+
+  <!-- Inspiring Birds Ascending in Flight toward Sunrise -->
+  <g fill="#552a5b" opacity="0.85">
+    <path d="M420,130 Q430,122 440,128 Q450,122 460,130 Q448,134 440,131 Q432,134 420,130 Z" />
+    <path d="M470,105 Q478,98 486,103 Q494,98 502,105 Q492,108 486,105 Q480,108 470,105 Z" />
+    <path d="M525,120 Q531,114 537,118 Q543,114 549,120 Q541,123 537,120 Q533,123 525,120 Z" />
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- CENTRAL WOMEN FIGURES: SOLIDARITY, DIGNITY, SUPPORT       -->
+  <!-- ======================================================== -->
+  <g id="centralFigures" filter="url(#softShadow)">
+
+    <!-- ====================================================== -->
+    <!-- WOMAN 1 (LEFT / SUPPORTIVE CASEWORKER & MENTOR)        -->
+    <!-- Dressed in emerald kurti & purple shawl, holding book  -->
+    <!-- Offering a reassuring arm around the center woman      -->
+    <!-- ====================================================== -->
+    <g id="caseworkerWoman" transform="translate(320, 260)">
+      <!-- Shadow -->
+      <ellipse cx="45" cy="275" rx="35" ry="10" fill="#201124" opacity="0.25" />
+
+      <!-- Lower skirt / Salwar -->
+      <path d="M22,170 L15,268 L42,268 L50,170 Z" fill="#2f6b55" />
+      <path d="M45,170 L52,268 L78,268 L70,170 Z" fill="#245d48" />
+
+      <!-- Kurti Body -->
+      <path d="M18,95 L14,195 L76,195 L72,95 Z" fill="url(#greenSari)" />
+
+      <!-- Gold Border Trim on Kurti -->
+      <rect x="14" y="190" width="62" height="5" fill="url(#goldAccent)" />
+
+      <!-- Supportive Right Arm embracing Center Woman -->
+      <!-- Shoulder to elbow to hand over center woman's back -->
+      <path d="M68,102 Q92,108 112,120 Q122,126 128,138" stroke="#3d8b6e" stroke-width="16" stroke-linecap="round" fill="none" />
+      <!-- Gentle Caring Hand resting on friend's shoulder -->
+      <ellipse cx="130" cy="142" rx="7" ry="8" fill="#d99873" transform="rotate(-15, 130, 142)" />
+
+      <!-- Left Arm holding Service & Support Binder -->
+      <path d="M22,105 L8,155 L26,165" stroke="#3d8b6e" stroke-width="14" stroke-linecap="round" fill="none" />
+      <!-- Handbook of Support Services / Opportunities -->
+      <polygon points="18,150 42,142 46,178 22,186" fill="#fffaf2" stroke="#4e2f54" stroke-width="2" />
+      <!-- Book cover flap / bookmark -->
+      <polygon points="18,150 28,146 32,182 22,186" fill="#d99b26" />
+      <line x1="28" y1="156" x2="40" y2="152" stroke="#7a4781" stroke-width="2" />
+      <line x1="29" y1="164" x2="41" y2="160" stroke="#7a4781" stroke-width="2" />
+      <!-- Hand clasping book -->
+      <ellipse cx="28" cy="162" rx="6" ry="7" fill="#d99873" />
+
+      <!-- Dupatta / Shawl draped gracefully across chest -->
+      <path d="M26,98 C40,115 62,130 70,165 L58,170 C52,140 34,125 22,105 Z" fill="url(#plumSari)" />
+      <path d="M22,98 C18,125 24,155 30,175 L22,176 C16,155 12,125 18,98 Z" fill="url(#plumSari)" opacity="0.85" />
+
+      <!-- Neck & Collar -->
+      <rect x="38" y="78" width="14" height="20" rx="3" fill="#d99873" />
+
+      <!-- Head & Graceful Face Profile -->
+      <ellipse cx="45" cy="65" rx="16" ry="19" fill="#d99873" />
+      <!-- Smiling eye & eyebrow -->
+      <path d="M47,62 Q52,60 55,63" stroke="#3b1861" stroke-width="1.8" fill="none" stroke-linecap="round" />
+      <path d="M48,58 Q53,56 57,59" stroke="#220c29" stroke-width="1.5" fill="none" stroke-linecap="round" />
+      <!-- Warm smile -->
+      <path d="M48,72 Q53,77 58,72" stroke="#9e4933" stroke-width="1.8" fill="none" stroke-linecap="round" />
+      <!-- Red Pote Necklace / Dignity beads -->
+      <path d="M38,82 Q45,92 52,82" stroke="#c73852" stroke-width="2.5" fill="none" />
+
+      <!-- Neatly Pinned Hair Bun (Juda) with Floral Pin -->
+      <path d="M28,68 C24,52 35,42 48,42 C60,42 63,52 61,65 C55,52 38,55 32,68 Z" fill="#220c29" />
+      <!-- Hair bun behind -->
+      <circle cx="28" cy="60" r="11" fill="#1b0821" />
+      <!-- Yellow Marigold Flower Pin in Hair -->
+      <circle cx="29" cy="52" r="5" fill="#f5ab22" />
+      <circle cx="29" cy="52" r="2.5" fill="#ff4d6a" />
+    </g>
+
+    <!-- ====================================================== -->
+    <!-- WOMAN 2 (CENTER / NEW BEGINNING & DIGNITY)             -->
+    <!-- Stepping forward in rich plum & gold Sari              -->
+    <!-- Look of confidence, hope, looking toward dawn          -->
+    <!-- ====================================================== -->
+    <g id="centerWoman" transform="translate(410, 240)">
+      <!-- Ground Shadow -->
+      <ellipse cx="50" cy="295" rx="38" ry="11" fill="#201124" opacity="0.3" />
+
+      <!-- Flowing Plum Sari Skirt with Gold Zari Border -->
+      <path d="M26,180 L12,286 C25,292 68,295 86,286 L74,180 Z" fill="url(#plumSari)" />
+      <!-- Pleats (Patuki / Pleats) -->
+      <path d="M42,180 L38,290 L48,291 L50,180 Z" fill="#441a4a" />
+      <path d="M50,180 L48,291 L58,290 L58,180 Z" fill="#693370" />
+      <!-- Gold Embroidered Hemline Border -->
+      <path d="M12,282 C30,290 66,291 86,282 L86,288 C66,297 30,296 12,288 Z" fill="url(#goldAccent)" />
+
+      <!-- Elegant Blouse (Cholo) -->
+      <path d="M26,105 L22,185 L76,185 L74,105 Z" fill="#91304c" />
+
+      <!-- Flowing Pallu draped diagonally across shoulder -->
+      <path d="M22,118 C35,135 60,155 76,178 L80,165 C68,140 45,122 30,106 Z" fill="url(#goldAccent)" />
+      <path d="M18,118 C28,142 42,190 40,240 L32,242 C32,195 20,150 12,120 Z" fill="url(#plumSari)" />
+
+      <!-- Confident Upright Neck -->
+      <rect x="42" y="85" width="14" height="22" rx="3" fill="#e0a37e" />
+      <path d="M43,96 Q49,104 55,96" stroke="#c73852" stroke-width="2" fill="none" />
+
+      <!-- Head looking forward and slightly up with hope -->
+      <ellipse cx="49" cy="72" rx="16" ry="19" fill="#e0a37e" />
+      <!-- Radiant serene facial features -->
+      <path d="M52,69 Q57,67 61,70" stroke="#3b1861" stroke-width="1.8" fill="none" stroke-linecap="round" />
+      <path d="M53,65 Q58,63 62,66" stroke="#220c29" stroke-width="1.5" fill="none" stroke-linecap="round" />
+      <!-- Red Tika / Bindi of auspicious dignity -->
+      <circle cx="56" cy="65" r="2" fill="#c72c48" />
+      <!-- Hopeful smile -->
+      <path d="M53,78 Q58,83 63,78" stroke="#9e4933" stroke-width="1.8" fill="none" stroke-linecap="round" />
+
+      <!-- Long Shiny Black Braid with Red Ribbon (Dhaago) -->
+      <path d="M32,74 C28,58 39,48 52,48 C65,48 68,58 66,72 C60,58 42,60 36,74 Z" fill="#1b0821" />
+      <!-- Long braid trailing down shoulder -->
+      <path d="M33,74 Q24,95 26,125 Q28,155 24,185" stroke="#1b0821" stroke-width="11" stroke-linecap="round" fill="none" />
+      <!-- Red Tassel / Chhoti at end of braid -->
+      <polygon points="20,183 28,183 25,198 23,198" fill="#c73852" />
+
+      <!-- Right Arm raised in confident gesture towards the light -->
+      <path d="M68,112 Q88,125 105,115 Q115,110 125,98" stroke="#e0a37e" stroke-width="12" stroke-linecap="round" fill="none" />
+      <!-- Gold Bangles (Chura) -->
+      <circle cx="112" cy="110" r="7" stroke="#d99b26" stroke-width="3" fill="none" />
+      <circle cx="115" cy="107" r="7" stroke="#c73852" stroke-width="2.5" fill="none" />
+      <!-- Open Hand reaching toward the future -->
+      <ellipse cx="128" cy="95" rx="7" ry="8" fill="#e0a37e" transform="rotate(-25, 128, 95)" />
+    </g>
+
+    <!-- ====================================================== -->
+    <!-- WOMAN 3 (RIGHT / EMPOWERED YOUTH & LEARNER)            -->
+    <!-- In peach/terracotta kurta, walking together in step    -->
+    <!-- Holding artisan embroidery / tablet folder             -->
+    <!-- ====================================================== -->
+    <g id="youthWoman" transform="translate(515, 265)">
+      <!-- Shadow -->
+      <ellipse cx="45" cy="270" rx="34" ry="10" fill="#201124" opacity="0.25" />
+
+      <!-- Cream Salwar Pants -->
+      <path d="M25,175 L18,264 L42,264 L48,175 Z" fill="#ebdcc8" />
+      <path d="M46,175 L52,264 L76,264 L68,175 Z" fill="#dfcbaf" />
+
+      <!-- Terracotta / Peach Kurta -->
+      <path d="M18,100 L12,198 L76,198 L70,100 Z" fill="url(#peachSari)" />
+      <!-- Intricate traditional Dhaka pattern border -->
+      <rect x="12" y="192" width="64" height="6" fill="#3c1941" />
+      <polygon points="16,192 19,198 22,192" fill="#d99b26" />
+      <polygon points="26,192 29,198 32,192" fill="#d99b26" />
+      <polygon points="36,192 39,198 42,192" fill="#d99b26" />
+      <polygon points="46,192 49,198 52,192" fill="#d99b26" />
+      <polygon points="56,192 59,198 62,192" fill="#d99b26" />
+      <polygon points="66,192 69,198 72,192" fill="#d99b26" />
+
+      <!-- Left Arm linked with Center Woman (Solidarity) -->
+      <path d="M22,108 Q-5,118 -15,130 Q-25,142 -20,150" stroke="#f29574" stroke-width="14" stroke-linecap="round" fill="none" />
+      <ellipse cx="-20" cy="150" rx="6" ry="7" fill="#d99873" />
+
+      <!-- Right Arm holding stylish artisan craft satchel -->
+      <path d="M66,108 Q78,140 70,170" stroke="#f29574" stroke-width="13" stroke-linecap="round" fill="none" />
+      <!-- Satchel Strap across shoulder -->
+      <path d="M30,102 L76,175" stroke="#3c1941" stroke-width="4" fill="none" />
+      <!-- Artisan Satchel / Bag with Dhaka flap -->
+      <rect x="62" y="165" width="30" height="26" rx="4" fill="#3c1941" />
+      <polygon points="62,165 77,178 92,165" fill="#e07a5f" />
+      <!-- Hand holding strap -->
+      <ellipse cx="68" cy="162" rx="5" ry="6" fill="#d99873" />
+
+      <!-- Neck & Gentle Scarf -->
+      <rect x="36" y="82" width="13" height="20" rx="3" fill="#d99873" />
+      <path d="M26,100 Q43,115 58,100" stroke="#5fa386" stroke-width="6" fill="none" stroke-linecap="round" />
+
+      <!-- Face -->
+      <ellipse cx="43" cy="68" rx="15" ry="18" fill="#d99873" />
+      <!-- Bright smiling eye -->
+      <path d="M44,65 Q48,63 52,66" stroke="#3b1861" stroke-width="1.8" fill="none" stroke-linecap="round" />
+      <path d="M45,61 Q49,59 53,62" stroke="#220c29" stroke-width="1.5" fill="none" stroke-linecap="round" />
+      <!-- Joyful smile -->
+      <path d="M44,75 Q49,80 54,75" stroke="#9e4933" stroke-width="1.8" fill="none" stroke-linecap="round" />
+
+      <!-- Modern Side-Swept Braid with Flower Clip -->
+      <path d="M28,68 C25,52 35,45 46,45 C58,45 61,54 59,68 C53,55 38,57 32,68 Z" fill="#220c29" />
+      <!-- Side pony / sweep -->
+      <path d="M52,62 Q64,75 66,105" stroke="#220c29" stroke-width="8" stroke-linecap="round" fill="none" />
+      <circle cx="56" cy="62" r="4" fill="#5fa386" />
+    </g>
+
+  </g>
+
+  <!-- Foreground Blooming Lotus of Purity and Reintegration -->
+  <g id="foregroundLotus" transform="translate(620, 480)">
+    <!-- Water ripple -->
+    <ellipse cx="50" cy="55" rx="55" ry="12" fill="#5fa386" opacity="0.35" />
+    <ellipse cx="50" cy="55" rx="36" ry="7" fill="#8bc2ab" opacity="0.45" />
+
+    <!-- Lotus Leaves (Padma) -->
+    <ellipse cx="15" cy="54" rx="22" ry="7" fill="#245d48" />
+    <ellipse cx="85" cy="54" rx="22" ry="7" fill="#2f6b55" />
+
+    <!-- Lotus Petals in Layers -->
+    <path d="M50,15 C40,30 35,46 50,52 C65,46 60,30 50,15 Z" fill="#ffffff" />
+    <path d="M50,18 C43,32 38,45 50,50 C62,45 57,32 50,18 Z" fill="#fcebf0" />
+    <!-- Outer pink petals -->
+    <path d="M50,52 C32,50 18,36 30,25 C40,32 45,44 50,52 Z" fill="#e0637d" opacity="0.9" />
+    <path d="M50,52 C68,50 82,36 70,25 C60,32 55,44 50,52 Z" fill="#e0637d" opacity="0.9" />
+    <!-- Golden Lotus Core -->
+    <circle cx="50" cy="46" r="6" fill="#f5ab22" />
+  </g>
+</svg>

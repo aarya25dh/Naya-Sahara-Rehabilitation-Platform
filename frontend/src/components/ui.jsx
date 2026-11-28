@@ -52,20 +52,6 @@ export function Button({
   )
 }
 
-export function IconButton({ label, name, className = '', ...props }) {
-  return (
-    <button
-      type="button"
-      className={`icon-button ${className}`}
-      aria-label={label}
-      title={label}
-      {...props}
-    >
-      <Icon name={name} />
-    </button>
-  )
-}
-
 export function Card({ children, className = '', ...props }) {
   return (
     <section className={`card ${className}`} {...props}>
@@ -143,7 +129,15 @@ export function Modal({ open, title, description, onClose, children, size = 'med
             <h2 id="modal-title">{title}</h2>
             {description && <p>{description}</p>}
           </div>
-          <IconButton label="Close dialog" name="close" onClick={onClose} />
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Close dialog"
+            title="Close dialog"
+            onClick={onClose}
+          >
+            <Icon name="close" />
+          </button>
         </div>
         {children}
       </section>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader } from '../components/ui.jsx'
-import { IMAGE_PATHS, IMAGE_PLACEHOLDERS } from '../config/images.js'
+import { IMAGE_PLACEHOLDERS } from '../config/images.js'
 import { tx } from '../i18n.js'
 
 function EditOrganizationModal({ open, onClose, organization, onUpdate, language }) {
@@ -531,7 +531,7 @@ export default function OrganizationsPage({
                 alt={myOrg.name}
                 className="organization-logo-img"
                 fallbackSrc={IMAGE_PLACEHOLDERS.ngo}
-                src={myOrg.logoUrl || IMAGE_PATHS.ngos.ngo1}
+                src={myOrg.logoUrl || IMAGE_PLACEHOLDERS.ngo}
               />
             </span>
             <div className="featured-org-headings">

@@ -1,73 +1,37 @@
 # Dependencies
 node_modules/
-functions/node_modules/
-backend/functions/node_modules/
-
-# Next.js build output
-.next/
-out/
-build/
-next-env.d.ts
 
 # Environment variables and secrets
-.env
-.env.*
-.env.local
+.env*
 !.env.example
-functions/.env
-functions/.env.*
+!.env.sample
+functions/.env*
 .runtimeconfig.json
 *service-account*.json
 *-firebase-adminsdk-*.json
 serviceAccountKey.json
 
-# Firebase
+# Firebase and emulator data
 .firebase/
-firebase-debug.log*
-firebase-debug.*.log
-ui-debug.log
-firestore-debug.log
-database-debug.log
-pubsub-debug.log
 .emulator-data/
 emulator-data/
 functions/lib/
 functions/dist/
-backend/functions/lib/
-backend/functions/dist/
+firestore-debug.log
 
-# Logs and caches
+# Logs, caches, and test output
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 .eslintcache
 *.tsbuildinfo
 coverage/
 
-# Vercel
+# Build output and deployment config
+dist/
 .vercel/
 
-# OS and editor junk
+# OS and editor files
 .DS_Store
 __MACOSX/
 Thumbs.db
 .vscode/
 .idea/
-
-# Build output
-dist/
-.vercel
-.env*
-
-# Build output
-dist/
-
-# Vercel local configuration
-.vercel/
-
-# Local environment variables
-.env
-.env.*
-!.env.example
-!.env.sample

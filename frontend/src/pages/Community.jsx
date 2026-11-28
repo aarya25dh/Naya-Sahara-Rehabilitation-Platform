@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { AssetImage, Badge, Button, Card, Icon, Modal, PageHeader } from '../components/ui.jsx'
-import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, MEMBER_AVATAR_OPTIONS } from '../config/images.js'
+import { IMAGE_PLACEHOLDERS, getAvatarSrc } from '../config/images.js'
 import { tx } from '../i18n.js'
 
 function MemberCommunityModal({ open, onClose, member, onRequestChat, isSelf, language }) {
   if (!open || !member) return null
 
-  const avatarSrc =
-    MEMBER_AVATAR_OPTIONS.find((a) => a.id === member.avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+  const avatarSrc = getAvatarSrc(member.avatarId)
 
   return (
     <Modal
@@ -239,8 +238,7 @@ export default function CommunityPage({
               {/* Directory Cards Grid */}
               <div className="directory-cards-grid">
                 {filteredMembers.map((member) => {
-                  const avatarSrc =
-                    MEMBER_AVATAR_OPTIONS.find((a) => a.id === member.avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+                  const avatarSrc = getAvatarSrc(member.avatarId)
                   const isSelf = member.id === currentMemberId || member.nickname === currentMemberNickname
 
                   return (

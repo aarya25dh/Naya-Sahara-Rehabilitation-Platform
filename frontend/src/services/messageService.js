@@ -85,24 +85,6 @@ export async function updateConversationStatus({ conversationId, action, reason 
 }
 
 /**
- * Fetch messages for an accepted conversation.
- * @param {string} conversationId
- */
-export async function getMessages(conversationId) {
-  const headers = await getAuthHeader()
-  const res = await fetch(
-    `/api/conversations/messages?conversationId=${encodeURIComponent(conversationId)}`,
-    {
-      headers: {
-        ...headers,
-        Accept: 'application/json',
-      },
-    },
-  )
-  return res.json()
-}
-
-/**
  * Send a message within an accepted conversation.
  * @param {string} conversationId
  * @param {string} text

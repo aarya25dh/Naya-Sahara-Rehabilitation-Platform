@@ -112,10 +112,11 @@ export default function MessagesPage({
       }
     }
     const isReq = conv.requesterId === currentUserId
+    const defaultPlaceholder = conv.type === 'ngo' ? IMAGE_PLACEHOLDERS.ngo : IMAGE_PLACEHOLDERS.avatar
     const name = isReq ? conv.recipientName : conv.requesterName
     const avatar = isReq
-      ? conv.recipientAvatar || conv.participantAvatar || IMAGE_PLACEHOLDERS.avatar
-      : conv.requesterAvatar || conv.participantAvatar || IMAGE_PLACEHOLDERS.avatar
+      ? conv.recipientAvatar || conv.participantAvatar || defaultPlaceholder
+      : conv.requesterAvatar || conv.participantAvatar || defaultPlaceholder
     const subtitle =
       conv.participantSubtitle ||
       (conv.type === 'ngo'
@@ -186,7 +187,7 @@ export default function MessagesPage({
                     <AssetImage
                       alt=""
                       className="avatar-img"
-                      fallbackSrc={IMAGE_PLACEHOLDERS.avatar}
+                      fallbackSrc={conv.type === 'ngo' ? IMAGE_PLACEHOLDERS.ngo : IMAGE_PLACEHOLDERS.avatar}
                       src={convCounterpart.avatar}
                     />
                   </span>
@@ -246,7 +247,7 @@ export default function MessagesPage({
                   <AssetImage
                     alt=""
                     className="avatar-img"
-                    fallbackSrc={IMAGE_PLACEHOLDERS.avatar}
+                    fallbackSrc={currentConv.type === 'ngo' ? IMAGE_PLACEHOLDERS.ngo : IMAGE_PLACEHOLDERS.avatar}
                     src={counterpart.avatar}
                   />
                 </span>

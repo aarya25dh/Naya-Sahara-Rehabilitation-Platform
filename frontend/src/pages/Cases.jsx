@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader } from '../components/ui.jsx'
-import { IMAGE_PATHS, MEMBER_AVATAR_OPTIONS } from '../config/images.js'
+import { IMAGE_PATHS, getAvatarSrc } from '../config/images.js'
 import { tx } from '../i18n.js'
 import { auth } from '../firebase/config.js'
 import { fetchAssociatedMembers } from '../services/ngoService.js'
@@ -980,8 +980,7 @@ export default function CasesPage({
             ) : filteredMembers.length ? (
               <div className="associated-members-grid">
                 {filteredMembers.map((member) => {
-                  const avatarSrc =
-                    MEMBER_AVATAR_OPTIONS.find((a) => a.id === member.avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+                  const avatarSrc = getAvatarSrc(member.avatarId)
                   return (
                     <div className="associated-member-card" key={member.id}>
                       <div className="member-card-avatar">

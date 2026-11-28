@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import AppShell from './components/AppShell.jsx'
 import { Button, Icon } from './components/ui.jsx'
-import { IMAGE_PATHS, MEMBER_AVATAR_OPTIONS } from './config/images.js'
+import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, normalizeAvatarId, getAvatarSrc } from './config/images.js'
 import { tx } from './i18n.js'
 import {
   initialAssociatedMembers,
@@ -132,7 +132,7 @@ export default function App() {
       if (authRole === 'member') {
         if (authUser.uid) setMemberId(authUser.uid)
         if (authUser.nickname) setMemberNickname(authUser.nickname)
-        if (authUser.avatarId) setMemberAvatarId(authUser.avatarId)
+        if (authUser.avatarId) setMemberAvatarId(normalizeAvatarId(authUser.avatarId))
         if (authUser.district !== undefined) setMemberDistrict(authUser.district)
         if (authUser.interests !== undefined) setMemberInterests(authUser.interests)
         if (authUser.communityOptIn !== undefined) setMemberCommunityOptIn(authUser.communityOptIn)
@@ -220,7 +220,7 @@ export default function App() {
   }) => {
     // Optimistic local update first for instant UI feedback
     if (nickname && nickname.trim()) setMemberNickname(nickname.trim())
-    if (avatarId !== undefined) setMemberAvatarId(avatarId)
+    if (avatarId !== undefined) setMemberAvatarId(normalizeAvatarId(avatarId))
     if (district !== undefined) setMemberDistrict(district)
     if (interests !== undefined) setMemberInterests(interests)
     if (communityOptIn !== undefined) setMemberCommunityOptIn(communityOptIn)
@@ -252,8 +252,7 @@ export default function App() {
   // Helper to get active session user ID, role, and avatar
   const role = sessionRole || 'guest'
   const currentUserId = role === 'org' ? activeOrgId : role === 'member' ? memberId : null
-  const memberAvatarSrc =
-    MEMBER_AVATAR_OPTIONS.find((item) => item.id === memberAvatarId)?.src || IMAGE_PATHS.avatars.avatar1
+  const memberAvatarSrc = getAvatarSrc(memberAvatarId)
 
   // Load conversations from backend & subscribe to real-time updates
   useEffect(() => {
@@ -384,7 +383,7 @@ export default function App() {
       const isNgoTarget = targetType === 'ngo'
       const orgId = role === 'org' ? activeOrgId : isNgoTarget ? targetId : null
       const requesterDisplayName = role === 'org' ? (organizations.find((o) => o.id === activeOrgId)?.name || 'Asha Sathi Nepal') : memberNickname
-      const requesterAvatarSrc = role === 'org' ? IMAGE_PATHS.ngos.ngo1 : memberAvatarSrc
+      const requesterAvatarSrc = role === 'org' ? IMAGE_PLACEHOLDERS.ngo : memberAvatarSrc
 
       const newConv = {
         id: newId,
@@ -1255,7 +1254,7 @@ export default function App() {
             targetId: org.id,
             targetName: org.name,
             targetType: 'ngo',
-            targetAvatar: org.logoUrl || IMAGE_PATHS.ngos.ngo1,
+            targetAvatar: org.logoUrl || IMAGE_PLACEHOLDERS.ngo,
             targetSubtitle: `${org.category || 'Support'} · ${org.location}`,
           })
         }}
@@ -1297,7 +1296,7 @@ export default function App() {
         onNavigate={navigate}
         onRefresh={loadCommunityDirectory}
         onRequestChat={({ id, nickname, avatarId, district }) => {
-          const avatarSrc = MEMBER_AVATAR_OPTIONS.find((a) => a.id === avatarId)?.src || IMAGE_PATHS.avatars.avatar1
+          const avatarSrc = getAvatarSrc(avatarId)
           sendConversationRequest({
             targetId: id,
             targetName: nickname,

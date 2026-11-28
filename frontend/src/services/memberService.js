@@ -27,51 +27,7 @@ import {
 } from "firebase/firestore";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. Read own member record
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Fetches the caller's own member profile from Firestore.
- * Requires the caller to be authenticated as the matching member.
- *
- * @param {string} uid
- * @returns {Promise<{ ok: boolean, profile?: object, error?: string }>}
- */
-export async function fetchMemberProfile(uid) {
-  if (!uid) return { ok: false, error: "Member UID required" };
-  try {
-    const snap = await getDoc(doc(db, "members", uid));
-    if (!snap.exists()) return { ok: false, error: "Member profile not found" };
-    return { ok: true, profile: { id: snap.id, ...snap.data() } };
-  } catch (err) {
-    return { ok: false, error: err.message || "Failed to fetch member profile" };
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. Read own communityProfile
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Fetches the caller's own community profile from Firestore.
- * Returns null profile data if the document does not yet exist.
- *
- * @param {string} uid
- * @returns {Promise<{ ok: boolean, profile?: object|null, error?: string }>}
- */
-export async function fetchOwnCommunityProfile(uid) {
-  if (!uid) return { ok: false, error: "Member UID required" };
-  try {
-    const snap = await getDoc(doc(db, "communityProfiles", uid));
-    if (!snap.exists()) return { ok: true, profile: null };
-    return { ok: true, profile: { id: snap.id, ...snap.data() } };
-  } catch (err) {
-    return { ok: false, error: err.message || "Failed to fetch community profile" };
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. Update member profile fields
+// 1. Update member profile fields
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -141,30 +97,7 @@ export async function updateMemberProfileFirestore(uid, nickname, changes) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. Toggle community opt-in only (fast path)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Updates communityOptIn on both `members` and `communityProfiles` documents.
- * Uses the same schema-valid setDoc to satisfy the strict communityProfiles rule.
- *
- * @param {string} uid
- * @param {string} nickname
- * @param {boolean} optIn
- * @param {object} currentProfile  Current known profile fields (to avoid extra read)
- * @returns {Promise<{ ok: boolean, error?: string }>}
- */
-export async function updateCommunityOptIn(uid, nickname, optIn, currentProfile = {}) {
-  return updateMemberProfileFirestore(uid, nickname, {
-    avatarId: currentProfile.avatarId,
-    district: currentProfile.district,
-    interests: currentProfile.interests,
-    communityOptIn: Boolean(optIn),
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 5. Fetch community directory (opt-in members only)
+// 2. Fetch community directory (opt-in members only)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**

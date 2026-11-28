@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 375" width="100%" height="100%" role="img" aria-label="Safe pseudonymous community peer support group">
+  <defs>
+    <linearGradient id="commSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2d1636" />
+      <stop offset="60%" stop-color="#462254" />
+      <stop offset="100%" stop-color="#5a2f6b" />
+    </linearGradient>
+
+    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff5dd" stop-opacity="1" />
+      <stop offset="30%" stop-color="#fbdca4" stop-opacity="0.8" />
+      <stop offset="65%" stop-color="#f5b376" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#e07a5f" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="shieldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7e4a8c" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#462254" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="matGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cca878" />
+      <stop offset="100%" stop-color="#9e7b4e" />
+    </linearGradient>
+
+    <filter id="softGlow">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Twilight Backdrop of Safe Sanctuary -->
+  <rect width="600" height="375" fill="url(#commSky)" rx="12" />
+
+  <!-- Protective Sanctuary Canopy / Dome Arc -->
+  <path d="M40,375 C100,120 500,120 560,375 Z" fill="url(#shieldGlow)" opacity="0.6" />
+
+  <!-- Traditional Circular Woven Sukul / Seating Mat -->
+  <ellipse cx="300" cy="275" rx="210" ry="65" fill="url(#matGrad)" stroke="#7d5d36" stroke-width="4" />
+  <ellipse cx="300" cy="275" rx="180" ry="54" fill="#b89363" stroke="#946f3f" stroke-width="2" stroke-dasharray="6,4" />
+
+  <!-- Central Warm Diya / Hearth of Trust & Safety -->
+  <ellipse cx="300" cy="270" rx="90" ry="35" fill="url(#lampGlow)" />
+  <g transform="translate(290, 252)">
+    <!-- Brass Diya Stand -->
+    <path d="M5,18 L15,18 L13,26 L7,26 Z" fill="#d99b26" />
+    <path d="M0,18 C3,10 17,10 20,18 Z" fill="#f5ab22" stroke="#996a12" stroke-width="1.5" />
+    <!-- Sacred Flame -->
+    <path d="M10,4 C7,11 6,14 10,17 C14,14 13,11 10,4 Z" fill="#ffffff" filter="url(#softGlow)" />
+    <path d="M10,7 C8.5,12 8,14 10,16.5 C12,14 11.5,12 10,7 Z" fill="#ffca3a" />
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- 4 SEATED WOMEN IN CONCENTRIC PEER SUPPORT CIRCLE         -->
+  <!-- ======================================================== -->
+
+  <!-- Woman 1 (Left): Listening with empathy -->
+  <g id="seatedWoman1" transform="translate(145, 190)">
+    <ellipse cx="35" cy="90" rx="36" ry="16" fill="#4a2254" />
+    <!-- Shawl & Torso -->
+    <path d="M12,42 C20,20 48,20 58,42 L66,92 L4,92 Z" fill="#3d8b6e" />
+    <path d="M16,46 Q35,70 54,46 L60,85 L10,85 Z" fill="#633d68" />
+    <!-- Head & Hair -->
+    <circle cx="35" cy="22" r="14" fill="#d99873" />
+    <path d="M22,20 C22,8 35,4 46,10 C50,16 48,24 46,26 C40,16 30,16 26,24 Z" fill="#1b0821" />
+    <circle cx="21" cy="20" r="7" fill="#1b0821" />
+  </g>
+
+  <!-- Woman 2 (Center-Left): Speaking with dignity and openness -->
+  <g id="seatedWoman2" transform="translate(225, 170)">
+    <ellipse cx="35" cy="95" rx="34" ry="15" fill="#4a2254" />
+    <!-- Torso in Warm Peach -->
+    <path d="M14,40 C22,18 48,18 56,40 L64,95 L6,95 Z" fill="#e07a5f" />
+    <path d="M18,44 Q35,68 52,44" stroke="#d99b26" stroke-width="4" fill="none" />
+    <!-- Gesturing Hands in Dialogue -->
+    <path d="M48,55 Q62,60 70,52" stroke="#d99873" stroke-width="6" stroke-linecap="round" fill="none" />
+    <!-- Head & Hair -->
+    <circle cx="35" cy="20" r="14" fill="#d99873" />
+    <path d="M22,18 C22,6 36,4 46,8 C49,15 47,24 45,26 C38,15 30,15 26,22 Z" fill="#1b0821" />
+    <!-- Hair clip -->
+    <circle cx="44" cy="12" r="3" fill="#ffca3a" />
+  </g>
+
+  <!-- Woman 3 (Center-Right): Nodding in agreement -->
+  <g id="seatedWoman3" transform="translate(315, 170)">
+    <ellipse cx="35" cy="95" rx="34" ry="15" fill="#4a2254" />
+    <!-- Torso in Rich Lavender/Plum -->
+    <path d="M14,40 C22,18 48,18 56,40 L64,95 L6,95 Z" fill="#7a4781" />
+    <path d="M20,44 Q35,65 50,44" stroke="#e8ddf5" stroke-width="4" fill="none" />
+    <!-- Reassuring Hand -->
+    <path d="M22,55 Q10,60 0,55" stroke="#d99873" stroke-width="6" stroke-linecap="round" fill="none" />
+    <!-- Head & Hair with braid -->
+    <circle cx="35" cy="20" r="14" fill="#d99873" />
+    <path d="M24,20 C24,6 38,4 47,9 C49,16 46,24 44,26 C38,15 28,15 25,22 Z" fill="#1b0821" />
+    <path d="M46,22 Q52,38 50,55" stroke="#1b0821" stroke-width="5" stroke-linecap="round" fill="none" />
+  </g>
+
+  <!-- Woman 4 (Right): Holding tea glass / relaxed peer -->
+  <g id="seatedWoman4" transform="translate(395, 190)">
+    <ellipse cx="35" cy="90" rx="36" ry="16" fill="#4a2254" />
+    <!-- Torso in Emerald -->
+    <path d="M12,42 C20,20 48,20 58,42 L66,92 L4,92 Z" fill="#2f795e" />
+    <path d="M18,46 Q35,68 52,46 L58,85 L12,85 Z" fill="#a45e40" />
+    <!-- Head & Hair -->
+    <circle cx="35" cy="22" r="14" fill="#d99873" />
+    <path d="M24,20 C24,8 36,4 47,10 C50,16 48,24 46,26 C40,16 30,16 26,24 Z" fill="#1b0821" />
+    <circle cx="48" cy="20" r="7" fill="#1b0821" />
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- 4 FLOATING PSEUDONYMOUS AVATAR EMBLEMS OVER HEADS        -->
+  <!-- Demonstrates safe, pseudonymous identity without exposure -->
+  <!-- ======================================================== -->
+
+  <!-- Avatar 1: Lotus Bloom (Over Woman 1) -->
+  <g id="floatAvatar1" transform="translate(160, 80)">
+    <circle cx="20" cy="20" r="24" fill="#ffffff" filter="url(#softGlow)" />
+    <circle cx="20" cy="20" r="22" fill="#f1eaf3" stroke="#633d68" stroke-width="2.5" />
+    <!-- Lotus icon -->
+    <path d="M20,9 C15,16 12,23 20,27 C28,23 25,16 20,9 Z" fill="#e0637d" />
+    <path d="M20,27 C11,26 4,20 10,14 C15,18 17,23 20,27 Z" fill="#c73852" />
+    <path d="M20,27 C29,26 36,20 30,14 C25,18 23,23 20,27 Z" fill="#c73852" />
+    <circle cx="20" cy="25" r="3" fill="#ffca3a" />
+  </g>
+
+  <!-- Avatar 2: Rising Sun (Over Woman 2) -->
+  <g id="floatAvatar2" transform="translate(240, 60)">
+    <circle cx="20" cy="20" r="24" fill="#ffffff" filter="url(#softGlow)" />
+    <circle cx="20" cy="20" r="22" fill="#fff8e7" stroke="#e07a5f" stroke-width="2.5" />
+    <!-- Sun icon -->
+    <circle cx="20" cy="22" r="10" fill="#f5ab22" />
+    <path d="M20,6 L20,9 M20,31 L20,34 M8,20 L11,20 M29,20 L32,20 M12,12 L14,14 M26,26 L28,28 M12,28 L14,26 M26,14 L28,12" stroke="#d99b26" stroke-width="2" stroke-linecap="round" />
+  </g>
+
+  <!-- Avatar 3: Green Hills (Over Woman 3) -->
+  <g id="floatAvatar3" transform="translate(330, 60)">
+    <circle cx="20" cy="20" r="24" fill="#ffffff" filter="url(#softGlow)" />
+    <circle cx="20" cy="20" r="22" fill="#e7f3ed" stroke="#2f795e" stroke-width="2.5" />
+    <!-- Green hills icon -->
+    <path d="M8,28 Q16,14 24,24 Q30,18 34,28 Z" fill="#3d8b6e" />
+    <path d="M16,28 Q24,18 32,28 Z" fill="#245d48" />
+  </g>
+
+  <!-- Avatar 4: Mountain Light (Over Woman 4) -->
+  <g id="floatAvatar4" transform="translate(410, 80)">
+    <circle cx="20" cy="20" r="24" fill="#ffffff" filter="url(#softGlow)" />
+    <circle cx="20" cy="20" r="22" fill="#f5eef8" stroke="#7a4781" stroke-width="2.5" />
+    <!-- Mountain peak icon -->
+    <polygon points="12,29 22,12 30,29" fill="#7a4781" />
+    <polygon points="19,17 22,12 25,17 23,19 22,18 20,19" fill="#ffffff" />
+    <circle cx="28" cy="12" r="4" fill="#f5ab22" />
+  </g>
+
+  <!-- Subtle Connecting Aura Line -->
+  <path d="M180,105 Q300,75 430,105" stroke="#fbdca4" stroke-width="2" stroke-dasharray="4,6" fill="none" opacity="0.6" />
+</svg>
