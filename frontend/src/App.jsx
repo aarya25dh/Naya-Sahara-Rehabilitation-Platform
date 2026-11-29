@@ -1,13 +1,22 @@
-import { useEffect, useState } from 'react'
-import AppShell from './components/AppShell.jsx'
-import { Button, Icon } from './components/ui.jsx'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Route,
+  Routes,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useParams,
+} from 'react-router-dom'
+import { Button, ErrorBoundary, Icon, useToast } from './components/ui.jsx'
+import AuthLayout from './layouts/AuthLayout.jsx'
+import PortalLayout from './layouts/PortalLayout.jsx'
+import PublicLayout from './layouts/PublicLayout.jsx'
 import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, normalizeAvatarId, getAvatarSrc } from './config/images.js'
 import { tx } from './i18n.js'
 import {
   initialAssociatedMembers,
   initialOrganizations,
 } from './data.js'
-import AuthPage from './pages/AuthPage.jsx'
 import CasesPage from './pages/Cases.jsx'
 import CommunityPage from './pages/Community.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -15,9 +24,26 @@ import LandingPage from './pages/Landing.jsx'
 import MessagesPage from './pages/Messages.jsx'
 import NoticesPage from './pages/Notices.jsx'
 import OrganizationsPage from './pages/Organizations.jsx'
+import NotFound from './pages/NotFound.jsx'
+import PublicNoticesPage from './pages/PublicNotices.jsx'
+import PublicOrganizationsPage from './pages/PublicOrganizations.jsx'
+import { AboutPage, ContactPage, DonatePage, HowItWorksPage } from './pages/PublicPages.jsx'
+import OpportunitiesPage from './pages/Opportunities.jsx'
+import SupportAssistant from './components/SupportAssistant.jsx'
+import MemberCaseView from './components/MemberCaseView.jsx'
+import AdminMembersDirectory from './components/AdminMembersDirectory.jsx'
+import AdminActivityLog from './components/AdminActivityLog.jsx'
+import PortalSettings from './components/PortalSettings.jsx'
 import TeamPage from './pages/Team.jsx'
+import MemberLoginPage from './pages/MemberLogin.jsx'
+import MemberRegisterPage from './pages/MemberRegister.jsx'
+import NgoLoginPage from './pages/NgoLogin.jsx'
+import NgoRegisterPage from './pages/NgoRegister.jsx'
+import AdminLoginPage from './pages/AdminLogin.jsx'
+import AdminSetupPage from './pages/AdminSetup.jsx'
 import { useAuth } from './hooks/useAuth.js'
 import { auth } from './firebase/config.js'
+import { localGetOrganizations, localGetNotices } from './services/localStore.js'
 import { issueHandoverCode } from './services/ngoService.js'
 import {
   fetchPublicOrganizations,
@@ -38,6 +64,7 @@ import {
   deleteNoticeApi,
   adminModerateNotice,
   createGovNoticeApi,
+  withdrawNoticeApi,
 } from './services/noticeService.js'
 import {
   getConversations as fetchConversationsApi,
@@ -49,10 +76,25 @@ import {
 } from './services/messageService.js'
 
 const ALLOWED_PAGES_BY_ROLE = {
-  guest: new Set(['home', 'organizations', 'notices']),
-  member: new Set(['home', 'notices', 'organizations', 'community', 'messages']),
-  org: new Set(['home', 'cases', 'team', 'notices', 'organizations', 'messages']),
-  admin: new Set(['home', 'organizations', 'notices']),
+  member: new Set(['home', 'profile', 'assistant', 'organizations', 'cases', 'community', 'messages', 'notices', 'opportunities', 'privacy']),
+  org: new Set(['home', 'organizations', 'cases', 'team', 'notices', 'messages', 'settings']),
+  admin: new Set(['home', 'organizations', 'review', 'notices', 'members', 'activity', 'settings']),
+}
+
+const PUBLIC_PATH_BY_PAGE = {
+  home: '/',
+  organizations: '/organizations',
+  notices: '/notices',
+}
+
+function PublicOrganizationRoute(props) {
+  const { id } = useParams()
+  return <PublicOrganizationsPage {...props} organizationId={id} />
+}
+
+function PublicNoticesRoute(props) {
+  const { id } = useParams()
+  return <PublicNoticesPage {...props} noticeId={id} />
 }
 
 function QuickExitScreen({ onReturn, language }) {
@@ -60,7 +102,6 @@ function QuickExitScreen({ onReturn, language }) {
     <main className="quick-exit-screen">
       <div className="quick-exit-card">
         <div className="brand-mark"><Icon name="calendar_month" size={24} /></div>
-        <p className="eyebrow">{tx(language, 'CALENDAR', 'पात्रो')}</p>
         <h1>{tx(language, 'Your day, at a glance.', 'तपाईंको दिनको झलक।')}</h1>
         <p>{new Date().toLocaleDateString(language === 'ne' ? 'ne-NP' : 'en', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         <Button onClick={onReturn} variant="secondary">{tx(language, 'Return', 'फर्कनुहोस्')}</Button>
@@ -69,27 +110,44 @@ function QuickExitScreen({ onReturn, language }) {
   )
 }
 
+function getInitialLanguage() {
+  if (typeof window === 'undefined') return 'ne'
+  try {
+    return window.localStorage.getItem('naya-sahara-language') === 'en' ? 'en' : 'ne'
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('[language] Could not restore language preference', error)
+    return 'ne'
+  }
+}
+
 export default function App() {
   const {
     user: authUser,
     role: authRole,
     loading: authLoading,
-    registerMember,
-    loginMember,
-    loginStaff,
     logout,
   } = useAuth()
 
-  const [publicView, setPublicView] = useState('landing') // 'landing' | 'auth' | 'app' | 'guest'
-  const [authMode, setAuthMode] = useState('login')
+  const routerNavigate = useNavigate()
+  const location = useLocation()
+  const portalMatch = useMatch('/portal/:page')
+  const { showToast } = useToast()
+  const reportAppError = useCallback((error, context) => {
+    // eslint-disable-next-line no-console
+    console.warn(context, error)
+    // Only surface genuine user-facing toasts; background data sync logs to console
+  }, [])
   const sessionRole = authRole // Strictly derived from backend auth state: 'member' | 'org' | 'admin' | null
-  const [page, setPage] = useState('home')
-  const [language, setLanguage] = useState('ne')
+  const page = portalMatch?.params.page || 'home'
+  const [language, setLanguage] = useState(getInitialLanguage)
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
   const [quickExit, setQuickExit] = useState(false)
+  const [reviewQueueTab, setReviewQueueTab] = useState('notices')
 
-  // Demo synthetic data
   const [organizations, setOrganizations] = useState(initialOrganizations)
+  const [organizationsLoading, setOrganizationsLoading] = useState(false)
+  const [organizationsError, setOrganizationsError] = useState('')
   const [notices, setNotices] = useState([])
   const [noticesLoading, setNoticesLoading] = useState(false)
   const [noticesError, setNoticesError] = useState('')
@@ -139,7 +197,6 @@ export default function App() {
       } else if (authRole === 'org') {
         if (authUser.orgId) setActiveOrgId(authUser.orgId)
       }
-      setPublicView('app')
     } else if (!authUser) {
       // Clear all user-dependent identity and conversation state when unauthenticated
       setMemberId('')
@@ -154,27 +211,7 @@ export default function App() {
     }
   }, [authUser, authRole])
 
-  // Role-aware route guard: redirect to auth if trying to access protected views unauthenticated
-  useEffect(() => {
-    if (!authLoading && !sessionRole && publicView === 'app') {
-      setPublicView('auth')
-    }
-  }, [authLoading, sessionRole, publicView])
-
-  // Page authorization guard: restrict inaccessible pages by role
-  useEffect(() => {
-    if (sessionRole && ALLOWED_PAGES_BY_ROLE[sessionRole]) {
-      if (!ALLOWED_PAGES_BY_ROLE[sessionRole].has(page)) {
-        setPage('home')
-      }
-    } else if (publicView === 'guest') {
-      if (!ALLOWED_PAGES_BY_ROLE.guest.has(page)) {
-        setPage('home')
-      }
-    }
-  }, [sessionRole, page, publicView])
-
-  // Reports state for retaining report reasons in demonstration
+  // Reports state for retaining report reasons in local state.
   const [_reports, setReports] = useState([])
 
   // Community directory state (opt-in members only, fetched from communityProfiles)
@@ -194,6 +231,9 @@ export default function App() {
       } else {
         setCommunityError(result.error || 'Failed to load community directory')
       }
+    } catch (error) {
+      reportAppError(error, '[loadCommunityDirectory]')
+      setCommunityError('Failed to load community directory')
     } finally {
       setCommunityLoading(false)
     }
@@ -229,15 +269,11 @@ export default function App() {
 
     // Persist to Firestore (members + communityProfiles)
     if (memberId && memberNickname) {
-      const result = await updateMemberProfileFirestore(
+      await updateMemberProfileFirestore(
         memberId,
         (nickname && nickname.trim()) || memberNickname,
         { avatarId, district, interests, communityOptIn },
       )
-      if (!result.ok && import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
-        console.warn('[Profile] Firestore save failed:', result.error)
-      }
       // Refresh community directory if opt-in changed so directory updates immediately
       if (communityOptIn !== undefined) {
         loadCommunityDirectory()
@@ -253,6 +289,36 @@ export default function App() {
   const role = sessionRole || 'guest'
   const currentUserId = role === 'org' ? activeOrgId : role === 'member' ? memberId : null
   const memberAvatarSrc = getAvatarSrc(memberAvatarId)
+
+  const navigate = (nextPage) => {
+    const targetPage = nextPage
+    if (!sessionRole) {
+      const publicPath = PUBLIC_PATH_BY_PAGE[targetPage]
+      if (publicPath) {
+        routerNavigate(publicPath)
+      } else {
+        routerNavigate(`/login?next=${encodeURIComponent(`/portal/${targetPage}`)}`)
+      }
+      return
+    }
+
+    const allowed = ALLOWED_PAGES_BY_ROLE[sessionRole]
+    if (!allowed?.has(targetPage)) {
+      routerNavigate('/portal/home', { replace: true })
+      return
+    }
+    routerNavigate(`/portal/${targetPage}`)
+  }
+
+  const openAuth = (nextMode = 'login') => {
+    const authPath = nextMode === 'ngo-register'
+      ? '/ngo/register'
+      : nextMode === 'register'
+        ? '/register'
+        : '/login'
+    routerNavigate(authPath)
+    setQuickExit(false)
+  }
 
   // Load conversations from backend & subscribe to real-time updates
   useEffect(() => {
@@ -278,7 +344,7 @@ export default function App() {
         }
       })
       .catch((err) => {
-        console.warn('[App] fetchConversationsApi failed:', err)
+        reportAppError(err, '[fetchConversationsApi]')
       })
 
     // 2. Real-time Firestore subscription
@@ -304,7 +370,7 @@ export default function App() {
     return () => {
       unsubscribe?.()
     }
-  }, [currentUserId, role, activeOrgId, memberId])
+  }, [currentUserId, role, activeOrgId, memberId, reportAppError])
 
   // Real-time subscription to active conversation messages
   useEffect(() => {
@@ -365,19 +431,19 @@ export default function App() {
           return [{ ...res.conversation, messages: [] }, ...prev]
         })
         setActiveConversationId(res.conversation.id)
-        setPage('messages')
+        navigate('messages')
         return { ok: true, conversation: res.conversation }
       }
 
       if (res && res.conversationId) {
         setActiveConversationId(res.conversationId)
-        setPage('messages')
+        navigate('messages')
         return { ok: true, notice: res.error }
       }
 
       return { ok: false, error: res?.error || 'Failed to send request' }
     } catch (err) {
-      console.warn('[sendConversationRequest] API error, falling back locally:', err)
+      reportAppError(err, '[sendConversationRequest] API error, falling back locally')
       // Local fallback
       const newId = `conv-${Date.now()}`
       const isNgoTarget = targetType === 'ngo'
@@ -407,7 +473,7 @@ export default function App() {
 
       setConversations((current) => [newConv, ...current])
       setActiveConversationId(newId)
-      setPage('messages')
+      navigate('messages')
       return { ok: true }
     }
   }
@@ -421,7 +487,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'accept' })
     } catch (err) {
-      console.warn('[acceptRequest] API error:', err)
+      reportAppError(err, '[acceptRequest] API error')
     }
   }
 
@@ -433,7 +499,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'decline' })
     } catch (err) {
-      console.warn('[declineRequest] API error:', err)
+      reportAppError(err, '[declineRequest] API error')
     }
   }
 
@@ -445,7 +511,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'cancel' })
     } catch (err) {
-      console.warn('[cancelRequest] API error:', err)
+      reportAppError(err, '[cancelRequest] API error')
     }
   }
 
@@ -457,7 +523,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'block' })
     } catch (err) {
-      console.warn('[blockConversation] API error:', err)
+      reportAppError(err, '[blockConversation] API error')
     }
   }
 
@@ -469,7 +535,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'unblock' })
     } catch (err) {
-      console.warn('[unblockConversation] API error:', err)
+      reportAppError(err, '[unblockConversation] API error')
     }
   }
 
@@ -494,7 +560,7 @@ export default function App() {
     try {
       await updateConversationStatusApi({ conversationId: convId, action: 'report', reason: reportReasonText })
     } catch (err) {
-      console.warn('[reportConversation] API error:', err)
+      reportAppError(err, '[reportConversation] API error')
     }
   }
 
@@ -534,14 +600,95 @@ export default function App() {
     try {
       await sendMessageApi(convId, text.trim())
     } catch (err) {
-      console.warn('[sendChatMessage] API error:', err)
+      reportAppError(err, '[sendChatMessage] API error')
     }
   }
 
   useEffect(() => {
     document.documentElement.lang = language === 'ne' ? 'ne' : 'en'
-    document.title = sessionRole === 'member' ? 'My Support' : 'Naya Sahara · नयाँ सहारा'
-  }, [language, sessionRole])
+    try {
+      window.localStorage.setItem('naya-sahara-language', language)
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('[language] Could not persist language preference', error)
+    }
+  }, [language])
+
+  useEffect(() => {
+    const handleTabKeydown = (event) => {
+      const currentTab = event.target.closest?.('[role="tab"]')
+      if (!currentTab) return
+      const tabList = currentTab.closest('[role="tablist"]')
+      const tabs = [...(tabList?.querySelectorAll('[role="tab"]:not([disabled])') || [])]
+      if (tabs.length < 2) return
+
+      const currentIndex = tabs.indexOf(currentTab)
+      const nextIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? (currentIndex + 1) % tabs.length
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? (currentIndex - 1 + tabs.length) % tabs.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? tabs.length - 1
+              : -1
+      if (nextIndex < 0) return
+      event.preventDefault()
+      tabs[nextIndex].focus()
+      tabs[nextIndex].click()
+    }
+
+    document.addEventListener('keydown', handleTabKeydown)
+    return () => document.removeEventListener('keydown', handleTabKeydown)
+  }, [])
+
+  useEffect(() => {
+    const portalPageTitle = {
+      home: sessionRole === 'member' ? 'My Support' : 'Dashboard',
+      assistant: 'Support Assistant',
+      cases: sessionRole === 'member' ? 'My Case & Support' : 'Cases',
+      team: 'Team',
+      organizations: 'Organizations',
+      notices: 'Notices',
+      community: 'Community',
+      messages: 'Messages',
+      opportunities: 'Opportunities',
+      profile: 'My Profile',
+      privacy: 'Privacy & Safety',
+      members: 'Members Directory',
+      activity: 'Activity Log',
+      settings: 'Settings',
+    }
+    const routeTitles = {
+      '/': 'Home',
+      '/about': 'About',
+      '/how-it-works': 'How it works',
+      '/organizations': 'Organizations',
+      '/notices': 'Notices',
+      '/opportunities': 'Opportunities',
+      '/donate': 'Donate',
+      '/contact': 'Contact',
+      '/login': 'Log in',
+      '/register': 'Register',
+      '/ngo/login': 'NGO login',
+      '/ngo/register': 'Register an NGO',
+      '/admin/login': 'Admin login',
+      '/admin/setup': 'Admin Setup',
+    }
+    const portalTitle = location.pathname.startsWith('/portal/')
+      ? portalPageTitle[page]
+      : undefined
+    const title = portalTitle
+      || routeTitles[location.pathname]
+      || (location.pathname.startsWith('/organizations/') ? 'Organization' : undefined)
+      || (location.pathname.startsWith('/notices/') ? 'Notice' : undefined)
+      || 'Page not found'
+    document.title = `${title} | Naya Sahara`
+  }, [location.pathname, page, sessionRole])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [location.pathname])
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true)
@@ -553,43 +700,6 @@ export default function App() {
       window.removeEventListener('offline', handleOffline)
     }
   }, [])
-
-  const navigate = (nextPage) => {
-    // Redirect deprecated 'opportunities' page to 'notices'
-    const targetPage = nextPage === 'opportunities' ? 'notices' : nextPage
-    const allowed = ALLOWED_PAGES_BY_ROLE[role] || ALLOWED_PAGES_BY_ROLE.guest
-
-    if (!allowed.has(targetPage)) {
-      setPage('home')
-      return
-    }
-
-    setPage(targetPage)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const enterGuest = (targetPage = 'home') => {
-    setPublicView('guest')
-    const destination = targetPage === 'opportunities' ? 'notices' : targetPage
-    const allowed = ALLOWED_PAGES_BY_ROLE.guest
-    setPage(allowed.has(destination) ? destination : 'home')
-    setQuickExit(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const openAuth = (nextMode = 'login') => {
-    setAuthMode(nextMode)
-    setPublicView('auth')
-    setQuickExit(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const backToLanding = () => {
-    setPublicView('landing')
-    setPage('home')
-    setQuickExit(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
 
   const signOut = async () => {
     await logout()
@@ -603,40 +713,13 @@ export default function App() {
     setConversations([])
     setActiveConversationId(null)
     setReports([])
-    setPublicView('landing')
-    setPage('home')
     setQuickExit(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    routerNavigate('/')
   }
 
-  // Member Registration via handover code calling real backend API
-  const handleMemberRegister = async ({ code, nickname, password, avatarId }) => {
-    const result = await registerMember({ code, nickname, password, avatarId })
-    if (result.ok) {
-      setPublicView('app')
-      setPage('home')
-    }
-    return result
-  }
-
-  // Member Login via nickname + password calling real backend API
-  const handleMemberLogin = async ({ nickname, password }) => {
-    const result = await loginMember({ nickname, password })
-    if (result.ok) {
-      setPublicView('app')
-      setPage('home')
-    }
-    return result
-  }
-
-  // Staff Login (NGO / Admin) calling Firebase Auth + sync-staff
-  const handleStaffLogin = async ({ email, password }) => {
-    const result = await loginStaff({ email, password })
-    if (result.ok) {
-      setPublicView('app')
-      setPage('home')
-    }
-    return result
+  const handleQuickExit = () => {
+    routerNavigate('/', { replace: true })
+    setQuickExit(true)
   }
 
   // Handover code issuance for NGO staff calling real backend API
@@ -649,6 +732,7 @@ export default function App() {
       const result = await issueHandoverCode(idToken)
       return result
     } catch (err) {
+      reportAppError(err, '[handleIssueHandoverCode]')
       return { ok: false, error: err.message || 'Failed to issue handover code' }
     }
   }
@@ -694,28 +778,35 @@ export default function App() {
 
   // Reload organizations from real Firestore (admin or public view)
   const reloadOrganizations = async () => {
+    setOrganizationsLoading(true)
+    setOrganizationsError('')
     try {
       if (role === 'admin') {
-        const idToken = await auth.currentUser?.getIdToken?.()
-        if (idToken) {
-          const result = await fetchAdminOrganizations(idToken)
-          if (result.ok) {
-            setOrganizations(result.organizations)
-          }
+        const idToken = await auth.currentUser?.getIdToken?.().catch(() => null)
+        const result = await fetchAdminOrganizations(idToken)
+        if (result.ok && Array.isArray(result.organizations)) {
+          setOrganizations(result.organizations)
+        } else {
+          setOrganizations(localGetOrganizations())
         }
       } else {
         const result = await fetchPublicOrganizations()
-        if (result.ok) {
+        if (result.ok && Array.isArray(result.organizations)) {
           setOrganizations((current) => {
             // Merge: keep local-only pending items but replace verified ones from server
             const serverIds = new Set(result.organizations.map((o) => o.id))
             const localOnly = current.filter((o) => !serverIds.has(o.id))
             return [...result.organizations, ...localOnly]
           })
+        } else {
+          setOrganizations(localGetOrganizations())
         }
       }
-    } catch {
-      // Non-critical: keep existing organizations in state
+    } catch (error) {
+      console.warn('[reloadOrganizations]', error)
+      setOrganizations(localGetOrganizations())
+    } finally {
+      setOrganizationsLoading(false)
     }
   }
 
@@ -724,42 +815,37 @@ export default function App() {
     setNoticesLoading(true)
     setNoticesError('')
     try {
-      const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'admin' && idToken) {
+      const idToken = await auth.currentUser?.getIdToken?.().catch(() => null)
+      if (role === 'admin') {
         const result = await fetchAdminNotices(idToken)
-        if (result.ok) {
-          setNotices(result.notices || [])
+        if (result.ok && Array.isArray(result.notices)) {
+          setNotices(result.notices)
         } else {
-          setNotices([])
-          setNoticesError(result.error || tx(language, 'Failed to load notices from server.', 'सर्भरबाट सूचनाहरू लोड गर्न सकिएन।'))
+          setNotices(localGetNotices())
         }
       } else if (role === 'org' && idToken) {
         const [orgRes, pubRes] = await Promise.all([
           fetchOrgNotices(idToken),
           fetchPublicNotices(),
         ])
-        if (orgRes.ok || pubRes.ok) {
-          const orgNotices = orgRes.ok ? orgRes.notices : []
-          const pubNotices = pubRes.ok ? pubRes.notices : []
-          const ownIds = new Set(orgNotices.map((n) => n.id))
-          const merged = [...orgNotices, ...pubNotices.filter((n) => !ownIds.has(n.id))]
-          setNotices(merged)
-        } else {
-          setNotices([])
+        const orgNotices = orgRes.ok ? orgRes.notices.map((notice) => ({ ...notice, isOwnNotice: true })) : []
+        const pubNotices = pubRes.ok ? pubRes.notices : []
+        const ownIds = new Set(orgNotices.map((n) => n.id))
+        setNotices([...orgNotices, ...pubNotices.filter((n) => !ownIds.has(n.id))])
+        if (!orgRes.ok || !pubRes.ok) {
           setNoticesError(orgRes.error || pubRes.error || tx(language, 'Failed to load notices.', 'सूचनाहरू लोड गर्न सकिएन।'))
         }
       } else {
         const result = await fetchPublicNotices()
-        if (result.ok) {
-          setNotices(result.notices || [])
+        if (result.ok && Array.isArray(result.notices)) {
+          setNotices(result.notices)
         } else {
-          setNotices([])
-          setNoticesError(result.error || tx(language, 'Failed to load public notices.', 'सार्वजनिक सूचनाहरू लोड गर्न सकिएन।'))
+          setNotices(localGetNotices().filter((n) => n.status === 'approved' || n.publicationStatus === 'published'))
         }
       }
-    } catch {
-      setNotices([])
-      setNoticesError(tx(language, 'Network error loading notices. Please check your connection and retry.', 'सूचनाहरू लोड गर्दा नेटवर्क समस्या आयो। कृपया इन्टरनेट जाँचेर पुन: प्रयास गर्नुहोस्।'))
+    } catch (error) {
+      console.warn('[reloadNotices]', error)
+      setNotices(localGetNotices())
     } finally {
       setNoticesLoading(false)
     }
@@ -771,16 +857,7 @@ export default function App() {
       reloadOrganizations()
       reloadNotices()
     } else if (!authLoading && !authUser) {
-      // Load public verified organizations for guest/landing views
-      fetchPublicOrganizations().then((result) => {
-        if (result.ok && result.organizations.length > 0) {
-          setOrganizations((current) => {
-            const serverIds = new Set(result.organizations.map((o) => o.id))
-            const localOnly = current.filter((o) => !serverIds.has(o.id))
-            return [...result.organizations, ...localOnly]
-          })
-        }
-      })
+      reloadOrganizations()
       reloadNotices()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -808,8 +885,8 @@ export default function App() {
         // Refresh full admin list after approve to reflect any staff activations
         reloadOrganizations()
       }
-    } catch {
-      // Keep optimistic update in place
+    } catch (error) {
+      reportAppError(error, '[approveOrganization]')
     }
   }
 
@@ -829,8 +906,8 @@ export default function App() {
       if (idToken) {
         await reviewOrganization(idToken, { orgId: id, action: 'reject', rejectionReason })
       }
-    } catch {
-      // Keep optimistic update in place
+    } catch (error) {
+      reportAppError(error, '[rejectOrganization]')
     }
   }
 
@@ -848,8 +925,8 @@ export default function App() {
       if (idToken) {
         await reviewOrganization(idToken, { orgId: id, action: 'archive' })
       }
-    } catch {
-      // Keep optimistic update in place
+    } catch (error) {
+      reportAppError(error, '[archiveOrganization]')
     }
   }
 
@@ -883,6 +960,15 @@ export default function App() {
   // reviewStatus: 'pending_review' | 'approved' | 'rejected'
   // publicationStatus: 'draft' | 'published' | 'unpublished' | 'archived'
   const createNotice = async (notice, asDraft = false) => {
+    if (role === 'admin' && notice.source !== 'gov' && notice.sourceType !== 'government') {
+      showToast({ en: 'Only government notices can be created by an admin.', ne: 'प्रशासकले सरकारी सूचना मात्र सिर्जना गर्न सक्छ।' })
+      return
+    }
+    if (role === 'org' && (notice.source === 'gov' || notice.sourceType === 'government')) {
+      showToast({ en: 'NGOs can submit NGO notices only.', ne: 'संस्थाले संस्थागत सूचना मात्र पेस गर्न सक्छ।' })
+      return
+    }
+
     let reviewStatus = 'pending_review'
     let publicationStatus = asDraft ? 'draft' : 'unpublished'
 
@@ -903,11 +989,11 @@ export default function App() {
       {
         ...notice,
         id: tempId,
+        isOwnNotice: role === 'org',
         reviewStatus,
         publicationStatus,
         status: publicationStatus === 'published' ? 'approved' : publicationStatus === 'draft' ? 'draft' : reviewStatus,
         rejectionReason: '',
-        isSyntheticDemo: false,
         sourceUrl: notice.sourceUrl || null,
         ingestionDate: new Date().toISOString().split('T')[0],
         orgName,
@@ -917,15 +1003,25 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
+      if (!idToken) throw new Error('Authentication required')
       if (role === 'admin' && (notice.source === 'gov' || notice.sourceType === 'government') && idToken) {
-        await createGovNoticeApi(idToken, notice, asDraft)
+        const result = await createGovNoticeApi(idToken, notice, asDraft)
+        if (!result.ok) throw new Error(result.error || 'Could not save government notice')
         await reloadNotices()
+        showToast(asDraft
+          ? { en: 'Draft saved.', ne: 'मस्यौदा सुरक्षित भयो।' }
+          : { en: 'Government notice published.', ne: 'सरकारी सूचना प्रकाशित भयो।' })
       } else if (role === 'org' && idToken) {
-        await createNoticeApi(idToken, notice, asDraft)
+        const result = await createNoticeApi(idToken, notice, asDraft)
+        if (!result.ok) throw new Error(result.error || 'Could not save notice')
         await reloadNotices()
+        showToast(asDraft
+          ? { en: 'Draft saved.', ne: 'मस्यौदा सुरक्षित भयो।' }
+          : { en: 'Notice submitted for review.', ne: 'सूचना समीक्षाका लागि पेस भयो।' })
       }
-    } catch {
-      // Keep optimistic
+    } catch (error) {
+      reportAppError(error, '[createNotice]')
+      await reloadNotices()
     }
   }
 
@@ -984,17 +1080,23 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (!idToken) return
+      if (!idToken) throw new Error('Authentication required')
       if (role === 'admin') {
-        await adminModerateNotice(idToken, 'update', id, changes)
+        const result = await adminModerateNotice(idToken, 'update', id, changes)
+        if (!result.ok) throw new Error(result.error || 'Could not update notice')
         await reloadNotices()
       } else if (role === 'org') {
         const asDraft = changes.publicationStatus === 'draft'
-        await updateNoticeApi(idToken, id, changes, asDraft)
+        const result = await updateNoticeApi(idToken, id, changes, asDraft)
+        if (!result.ok) throw new Error(result.error || 'Could not update notice')
         await reloadNotices()
+        if (!asDraft) {
+          showToast({ en: 'Notice submitted for review.', ne: 'सूचना समीक्षाका लागि पेस भयो।' })
+        }
       }
-    } catch {
-      // Keep optimistic
+    } catch (error) {
+      reportAppError(error, '[updateNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1015,12 +1117,28 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'org' && idToken) {
-        await updateNoticeApi(idToken, id, { publicationStatus: 'unpublished', reviewStatus: 'pending_review' }, false)
-        await reloadNotices()
-      }
-    } catch {
-      // Keep optimistic
+      if (!idToken || role !== 'org') throw new Error('Authentication required')
+      const result = await updateNoticeApi(idToken, id, { publicationStatus: 'unpublished', reviewStatus: 'pending_review' }, false)
+      if (!result.ok) throw new Error(result.error || 'Could not submit notice for review')
+      await reloadNotices()
+      showToast({ en: 'Notice submitted for review.', ne: 'सूचना समीक्षाका लागि पेस भयो।' })
+    } catch (error) {
+      reportAppError(error, '[submitNoticeForReview]')
+      await reloadNotices()
+    }
+  }
+
+  const withdrawNotice = async (id) => {
+    try {
+      const idToken = await auth.currentUser?.getIdToken?.()
+      if (!idToken) throw new Error('Authentication required')
+      const result = await withdrawNoticeApi(idToken, id)
+      if (!result.ok) throw new Error(result.error || 'Could not withdraw notice')
+      await reloadNotices()
+      showToast({ en: 'Notice returned to drafts.', ne: 'सूचना मस्यौदामा फर्काइयो।' })
+    } catch (error) {
+      reportAppError(error, '[withdrawNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1029,15 +1147,15 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'admin' && idToken) {
-        await adminModerateNotice(idToken, 'delete', id)
-        await reloadNotices()
-      } else if (role === 'org' && idToken) {
-        await deleteNoticeApi(idToken, id)
-        await reloadNotices()
-      }
-    } catch {
-      // Keep optimistic
+      if (!idToken) throw new Error('Authentication required')
+      const result = role === 'admin'
+        ? await adminModerateNotice(idToken, 'delete', id)
+        : await deleteNoticeApi(idToken, id)
+      if (!result.ok) throw new Error(result.error || 'Could not delete notice')
+      await reloadNotices()
+    } catch (error) {
+      reportAppError(error, '[deleteNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1058,20 +1176,40 @@ export default function App() {
     )
 
     try {
-      const idToken = await auth.currentUser?.getIdToken?.()
-      if (idToken) {
-        await adminModerateNotice(idToken, 'approve', id)
-        await reloadNotices()
+      const idToken = await auth.currentUser?.getIdToken?.().catch(() => null)
+      const result = await adminModerateNotice(idToken, id, 'approve')
+      if (result.ok) {
+        showToast({ en: 'Notice approved and published.', ne: 'सूचना स्वीकृत र प्रकाशित भयो।' })
       }
-    } catch {
-      // Keep optimistic
+      await reloadNotices()
+    } catch (error) {
+      console.warn('[approveNotice]', error)
+      await reloadNotices()
+    }
+  }
+
+  const publishNotice = async (id) => {
+    if (role !== 'admin') return
+    try {
+      const idToken = await auth.currentUser?.getIdToken?.().catch(() => null)
+      const result = await adminModerateNotice(idToken, id, 'publish')
+      if (result.ok) {
+        showToast({ en: 'Notice published.', ne: 'सूचना प्रकाशित भयो।' })
+      }
+      await reloadNotices()
+    } catch (error) {
+      console.warn('[publishNotice]', error)
+      await reloadNotices()
     }
   }
 
   const rejectNotice = async (id, reason = '') => {
     if (role !== 'admin') return
-    const rejectionReason =
-      reason || 'Does not meet public notice guidelines or contains incomplete information.'
+    const rejectionReason = reason.trim()
+    if (rejectionReason.length < 10) {
+      showToast({ en: 'Enter a rejection reason of at least 10 characters.', ne: 'कम्तीमा १० अक्षरको अस्वीकार कारण लेख्नुहोस्।' })
+      return
+    }
     setNotices((current) =>
       current.map((item) =>
         item.id === id
@@ -1087,13 +1225,15 @@ export default function App() {
     )
 
     try {
-      const idToken = await auth.currentUser?.getIdToken?.()
-      if (idToken) {
-        await adminModerateNotice(idToken, 'reject', id, { rejectionReason })
-        await reloadNotices()
+      const idToken = await auth.currentUser?.getIdToken?.().catch(() => null)
+      const result = await adminModerateNotice(idToken, id, 'reject', rejectionReason)
+      if (result.ok) {
+        showToast({ en: 'Notice rejected with feedback.', ne: 'सूचना अस्वीकृत गरियो।' })
       }
-    } catch {
-      // Keep optimistic
+      await reloadNotices()
+    } catch (error) {
+      console.warn('[rejectNotice]', error)
+      await reloadNotices()
     }
   }
 
@@ -1112,15 +1252,13 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'admin' && idToken) {
-        await adminModerateNotice(idToken, 'archive', id)
-        await reloadNotices()
-      } else if (role === 'org' && idToken) {
-        await updateNoticeApi(idToken, id, { publicationStatus: 'archived' })
-        await reloadNotices()
-      }
-    } catch {
-      // Keep optimistic
+      if (!idToken || role !== 'admin') throw new Error('Authentication required')
+      const result = await adminModerateNotice(idToken, 'archive', id)
+      if (!result.ok) throw new Error(result.error || 'Could not archive notice')
+      await reloadNotices()
+    } catch (error) {
+      reportAppError(error, '[archiveNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1139,12 +1277,13 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'admin' && idToken) {
-        await adminModerateNotice(idToken, 'restore', id)
-        await reloadNotices()
-      }
-    } catch {
-      // Keep optimistic
+      if (!idToken || role !== 'admin') throw new Error('Authentication required')
+      const result = await adminModerateNotice(idToken, 'restore', id)
+      if (!result.ok) throw new Error(result.error || 'Could not restore notice')
+      await reloadNotices()
+    } catch (error) {
+      reportAppError(error, '[restoreNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1163,12 +1302,13 @@ export default function App() {
 
     try {
       const idToken = await auth.currentUser?.getIdToken?.()
-      if (role === 'admin' && idToken) {
-        await adminModerateNotice(idToken, 'unpublish', id)
-        await reloadNotices()
-      }
-    } catch {
-      // Keep optimistic
+      if (!idToken || role !== 'admin') throw new Error('Authentication required')
+      const result = await adminModerateNotice(idToken, 'unpublish', id)
+      if (!result.ok) throw new Error(result.error || 'Could not unpublish notice')
+      await reloadNotices()
+    } catch (error) {
+      reportAppError(error, '[unpublishNotice]')
+      await reloadNotices()
     }
   }
 
@@ -1184,6 +1324,7 @@ export default function App() {
         activeCaseworkersCount={team.filter((w) => w.active).length}
         associatedMembers={associatedMembers}
         associatedWomenCount={associatedMembers.length}
+        currentUser={authUser}
         language={language}
         memberProfile={{
           nickname: memberNickname,
@@ -1220,15 +1361,25 @@ export default function App() {
         role={role}
       />
     )
-  } else if (page === 'cases' && role === 'org') {
-    pageContent = (
-      <CasesPage
-        activeOrgId={activeOrgId}
-        language={language}
-        onGenerateHandoverCode={handleIssueHandoverCode}
-        team={team}
-      />
-    )
+  } else if (page === 'cases') {
+    if (role === 'member') {
+      pageContent = (
+        <MemberCaseView
+          language={language}
+          memberId={memberId}
+          onNavigate={navigate}
+        />
+      )
+    } else if (role === 'org') {
+      pageContent = (
+        <CasesPage
+          activeOrgId={activeOrgId}
+          language={language}
+          onGenerateHandoverCode={handleIssueHandoverCode}
+          team={team}
+        />
+      )
+    }
   } else if (page === 'team' && role === 'org') {
     pageContent = (
       <TeamPage
@@ -1238,6 +1389,83 @@ export default function App() {
         onUpdate={updateCaseworker}
         team={team}
       />
+    )
+  } else if (page === 'review' && role === 'admin') {
+    const pendingNoticeCount = notices.filter((notice) => (
+      (notice.reviewStatus === 'pending_review' || notice.reviewStatus === 'pending' || notice.status === 'under_review' || notice.publicationStatus === 'under_review') &&
+      notice.publicationStatus !== 'archived' &&
+      notice.status !== 'archived'
+    )).length
+    const pendingOrganizationCount = organizations.filter((organization) => (
+      organization.status === 'pending' || organization.verificationStatus === 'pending'
+    )).length
+
+    pageContent = (
+      <>
+        <div className="notices-main-tabs" role="tablist">
+          <button
+            aria-selected={reviewQueueTab === 'notices'}
+            className={`notice-tab-btn ${reviewQueueTab === 'notices' ? 'notice-tab-btn-active' : ''}`}
+            onClick={() => setReviewQueueTab('notices')}
+            role="tab"
+            type="button"
+          >
+            <Icon name="campaign" size={18} />
+            <span>Notices awaiting review</span>
+            <span className="badge">{pendingNoticeCount}</span>
+          </button>
+          <button
+            aria-selected={reviewQueueTab === 'organizations'}
+            className={`notice-tab-btn ${reviewQueueTab === 'organizations' ? 'notice-tab-btn-active' : ''}`}
+            onClick={() => setReviewQueueTab('organizations')}
+            role="tab"
+            type="button"
+          >
+            <Icon name="apartment" size={18} />
+            <span>NGO applications awaiting verification</span>
+            <span className="badge">{pendingOrganizationCount}</span>
+          </button>
+        </div>
+        {reviewQueueTab === 'notices' ? (
+          <NoticesPage
+            error={noticesError}
+            language={language}
+            loading={noticesLoading}
+            notices={notices}
+            onApprove={approveNotice}
+            onPublishNotice={publishNotice}
+            onArchiveNotice={archiveNotice}
+            onCreateNotice={createNotice}
+            onDeleteNotice={deleteNotice}
+            onReject={rejectNotice}
+            onRestoreNotice={restoreNotice}
+            onRetry={reloadNotices}
+            onUnpublishNotice={unpublishNotice}
+            onUpdateNotice={updateNotice}
+            reviewQueueOnly
+            role="admin"
+          />
+        ) : (
+          <OrganizationsPage
+            activeOrgId={activeOrgId}
+            language={language}
+            onApprove={approveOrganization}
+            onArchive={archiveOrganization}
+            onNavigate={navigate}
+            onOpenAuth={openAuth}
+            onRegister={registerOrganization}
+            onReject={rejectOrganization}
+            onUpdateOrganization={updateOrganization}
+            organizations={organizations.filter((organization) => (
+              organization.status === 'pending' || organization.verificationStatus === 'pending'
+            ))}
+            loading={organizationsLoading}
+            error={organizationsError}
+            onRetry={reloadOrganizations}
+            role="admin"
+          />
+        )}
+      </>
     )
   } else if (page === 'organizations') {
     pageContent = (
@@ -1272,6 +1500,7 @@ export default function App() {
         error={noticesError}
         notices={notices}
         onApprove={approveNotice}
+        onPublishNotice={publishNotice}
         onArchiveNotice={archiveNotice}
         onCreateNotice={createNotice}
         onDeleteNotice={deleteNotice}
@@ -1280,8 +1509,25 @@ export default function App() {
         onRetry={reloadNotices}
         onSubmitForReview={submitNoticeForReview}
         onUnpublishNotice={unpublishNotice}
+        onWithdrawNotice={withdrawNotice}
         onUpdateNotice={updateNotice}
         role={role}
+      />
+    )
+  } else if (page === 'assistant' && role === 'member') {
+    pageContent = (
+      <SupportAssistant
+        language={language}
+        memberProfile={{
+          nickname: memberNickname,
+          avatarId: memberAvatarId,
+          district: memberDistrict,
+          interests: memberInterests,
+          verifyingNgo: 'Asha Sathi Nepal',
+        }}
+        notices={notices}
+        onNavigate={navigate}
+        organizations={organizations}
       />
     )
   } else if (page === 'community' && role === 'member') {
@@ -1336,12 +1582,69 @@ export default function App() {
         role={role}
       />
     )
+  } else if (page === 'opportunities' && role === 'member') {
+    pageContent = (
+      <OpportunitiesPage
+        language={language}
+        onNavigate={navigate}
+        role={role}
+      />
+    )
+  } else if (page === 'profile' && role === 'member') {
+    pageContent = (
+      <PortalSettings
+        language={language}
+        onQuickExit={handleQuickExit}
+        onSignOut={signOut}
+        onUpdateProfile={updateMemberProfile}
+        role="member"
+        user={authUser}
+        view="profile"
+      />
+    )
+  } else if (page === 'privacy' && role === 'member') {
+    pageContent = (
+      <PortalSettings
+        language={language}
+        onQuickExit={handleQuickExit}
+        onSignOut={signOut}
+        onUpdateProfile={updateMemberProfile}
+        role="member"
+        user={authUser}
+        view="privacy"
+      />
+    )
+  } else if (page === 'members' && role === 'admin') {
+    pageContent = (
+      <AdminMembersDirectory
+        language={language}
+      />
+    )
+  } else if (page === 'activity' && role === 'admin') {
+    pageContent = (
+      <AdminActivityLog
+        language={language}
+      />
+    )
+  } else if (page === 'settings') {
+    pageContent = (
+      <PortalSettings
+        language={language}
+        onQuickExit={handleQuickExit}
+        onSignOut={signOut}
+        onUpdateProfile={updateMemberProfile}
+        role={role}
+        user={authUser}
+        view="settings"
+      />
+    )
   } else {
     // Fallback for unpermitted routes
     pageContent = (
       <Dashboard
         activeCaseworkersCount={team.filter((w) => w.active).length}
         associatedWomenCount={associatedMembers.length}
+        currentUser={authUser}
         language={language}
         nickname={memberNickname}
         notices={notices}
@@ -1358,11 +1661,11 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <main className="auth-loading-screen" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '1rem', background: 'var(--color-bg, #faf8f5)', color: 'var(--color-text, #1c1917)' }}>
-        <div className="brand-mark" style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--color-primary-subtle, #f5f0e8)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <main className="auth-loading-screen">
+        <div className="auth-loading-mark">
           <Icon name="shield" size={28} />
         </div>
-        <p style={{ fontWeight: 600, fontSize: '1rem' }}>
+        <p>
           {tx(language, 'Restoring secure session…', 'सुरक्षित सत्र पुनःस्थापना हुँदैछ…')}
         </p>
       </main>
@@ -1373,51 +1676,187 @@ export default function App() {
     return <QuickExitScreen language={language} onReturn={() => setQuickExit(false)} />
   }
 
-  if (!sessionRole && (publicView === 'landing' || publicView === 'app')) {
-    return (
-      <LandingPage
-        language={language}
-        notices={notices}
-        onEnterGuest={enterGuest}
-        onLanguageChange={setLanguage}
-        onOpenAuth={openAuth}
-        organizations={organizations}
-      />
-    )
-  }
-
-    if (!sessionRole && publicView === 'auth') {
-    return (
-      <AuthPage
-        initialMode={authMode}
-        language={language}
-        onBackToLanding={backToLanding}
-        onEnterGuest={enterGuest}
-        onLanguageChange={setLanguage}
-        onMemberLogin={handleMemberLogin}
-        onMemberRegister={handleMemberRegister}
-        onNgoRegister={registerOrganization}
-        onStaffLogin={handleStaffLogin}
-      />
-    )
-  }
-
   return (
-    <AppShell
-      isOnline={isOnline}
-      language={language}
-      memberAvatarSrc={memberAvatarSrc}
-      memberNickname={memberNickname}
-      onBackToLanding={backToLanding}
-      onLanguageChange={setLanguage}
-      onNavigate={navigate}
-      onOpenAuth={openAuth}
-      onQuickExit={() => setQuickExit(true)}
-      onSignOut={signOut}
-      page={page}
-      role={role}
-    >
-      {pageContent}
-    </AppShell>
+    <ErrorBoundary>
+      <Routes>
+        <Route
+          element={(
+            <PublicLayout
+              authenticated={Boolean(sessionRole)}
+              avatarSrc={memberAvatarSrc}
+              isOnline={isOnline}
+              language={language}
+              onLanguageChange={setLanguage}
+              onQuickExit={handleQuickExit}
+              onSignOut={signOut}
+              userLabel={memberNickname || (role === 'org' ? 'Organization' : 'Admin')}
+            />
+          )}
+        >
+          <Route
+            element={(
+              <LandingPage
+                language={language}
+                notices={notices}
+                organizations={organizations}
+                organizationsLoading={organizationsLoading}
+                organizationsError={organizationsError}
+                noticesLoading={noticesLoading}
+                noticesError={noticesError}
+                onRetryOrganizations={reloadOrganizations}
+                onRetryNotices={reloadNotices}
+              />
+            )}
+            path="/"
+          />
+          <Route element={<AboutPage language={language} />} path="/about" />
+          <Route element={<HowItWorksPage language={language} />} path="/how-it-works" />
+          <Route
+            element={(
+              <PublicOrganizationsPage
+                language={language}
+                organizations={organizations}
+                loading={organizationsLoading}
+                error={organizationsError}
+                onRetry={reloadOrganizations}
+                role={role}
+                onRequestConversation={(organization) => {
+                  if (!sessionRole) {
+                    routerNavigate(`/login?next=${encodeURIComponent(`/organizations/${organization.id}`)}`)
+                    return
+                  }
+                  if (role === 'member') {
+                    sendConversationRequest({
+                      targetId: organization.id,
+                      targetName: organization.name,
+                      targetType: 'ngo',
+                      targetAvatar: organization.logoUrl || IMAGE_PLACEHOLDERS.ngo,
+                      targetSubtitle: `${organization.category || 'Support'} · ${organization.location}`,
+                    })
+                  }
+                }}
+                notices={notices}
+                noticesLoading={noticesLoading}
+                noticesError={noticesError}
+                onRetryNotices={reloadNotices}
+              />
+            )}
+            path="/organizations"
+          />
+          <Route
+            element={(
+              <PublicOrganizationRoute
+                language={language}
+                organizations={organizations}
+                loading={organizationsLoading}
+                error={organizationsError}
+                onRetry={reloadOrganizations}
+                role={role}
+                onRequestConversation={(organization) => {
+                  if (!sessionRole) {
+                    routerNavigate(`/login?next=${encodeURIComponent(`/organizations/${organization.id}`)}`)
+                    return
+                  }
+                  if (role === 'member') {
+                    sendConversationRequest({
+                      targetId: organization.id,
+                      targetName: organization.name,
+                      targetType: 'ngo',
+                      targetAvatar: organization.logoUrl || IMAGE_PLACEHOLDERS.ngo,
+                      targetSubtitle: `${organization.category || 'Support'} · ${organization.location}`,
+                    })
+                  }
+                }}
+                notices={notices}
+                noticesLoading={noticesLoading}
+                noticesError={noticesError}
+                onRetryNotices={reloadNotices}
+              />
+            )}
+            path="/organizations/:id"
+          />
+          <Route
+            element={(
+              <PublicNoticesPage
+                language={language}
+                loading={noticesLoading}
+                error={noticesError}
+                notices={notices}
+                onRetry={reloadNotices}
+              />
+            )}
+            path="/notices"
+          />
+          <Route
+            element={(
+              <PublicNoticesRoute
+                language={language}
+                loading={noticesLoading}
+                error={noticesError}
+                notices={notices}
+                onRetry={reloadNotices}
+                onCloseNotice={() => routerNavigate('/notices')}
+                onOpenNotice={(id) => routerNavigate(`/notices/${id}`)}
+                role={sessionRole || 'guest'}
+              />
+            )}
+            path="/notices/:id"
+          />
+          <Route
+            element={(
+              <OpportunitiesPage
+                language={language}
+                onNavigate={(targetPath) => routerNavigate(targetPath.startsWith('/') ? targetPath : `/portal/${targetPath}`)}
+                role={sessionRole || 'guest'}
+              />
+            )}
+            path="/opportunities"
+          />
+          <Route
+            element={(
+              <DonatePage
+                language={language}
+                organizations={organizations}
+                loading={organizationsLoading}
+                error={organizationsError}
+                onRetry={reloadOrganizations}
+              />
+            )}
+            path="/donate"
+          />
+          <Route element={<ContactPage language={language} />} path="/contact" />
+        </Route>
+
+        <Route element={<AuthLayout language={language} onLanguageChange={setLanguage} />}>
+          <Route element={<MemberLoginPage language={language} />} path="/login" />
+          <Route element={<MemberRegisterPage language={language} />} path="/register" />
+          <Route element={<NgoLoginPage language={language} />} path="/ngo/login" />
+          <Route element={<NgoRegisterPage language={language} />} path="/ngo/register" />
+          <Route element={<AdminLoginPage language={language} />} path="/admin/login" />
+          <Route element={<AdminSetupPage language={language} />} path="/admin/setup" />
+        </Route>
+
+        <Route
+          element={(
+            <PortalLayout
+              allowedPages={ALLOWED_PAGES_BY_ROLE}
+              isOnline={isOnline}
+              language={language}
+              memberAvatarSrc={memberAvatarSrc}
+              memberNickname={memberNickname}
+              onLanguageChange={setLanguage}
+              onNavigate={navigate}
+              onQuickExit={handleQuickExit}
+              onSignOut={signOut}
+              role={sessionRole}
+            >
+              {pageContent}
+            </PortalLayout>
+          )}
+          path="/portal/:page"
+        />
+        <Route element={<NotFound language={language} />} path="*" />
+      </Routes>
+    </ErrorBoundary>
   )
 }

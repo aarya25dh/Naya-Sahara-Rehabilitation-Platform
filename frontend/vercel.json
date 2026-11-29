@@ -9,6 +9,7 @@
     { "source": "/api/org/apply", "destination": "/api/org?action=apply" },
     { "source": "/api/org/list-public", "destination": "/api/org?action=list-public" },
     { "source": "/api/admin/notices", "destination": "/api/admin?resource=notices" },
-    { "source": "/api/admin/organizations", "destination": "/api/admin?resource=organizations" }
+    { "source": "/api/admin/organizations", "destination": "/api/admin?resource=organizations" },
+    { "source": "/((?!api/|.*\\..*).*)", "destination": "/index.html" }
   ]
 }

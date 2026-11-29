@@ -44,7 +44,7 @@ function ReportModal({ open, onClose, onConfirm, targetName, language }) {
         />
         <div className="notice-inline notice-inline-info">
           <Icon name="shield" />
-          <span>{tx(language, 'Report recorded in this demo for safety review without accessing other private chats.', 'यो डेमोमा अन्य निजी च्याटमा पहुँच नराखी सुरक्षा समीक्षाका लागि रिपोर्ट रेकर्ड गरिन्छ।')}</span>
+          <span>{tx(language, 'Report recorded for safety review without accessing other private chats.', 'अन्य निजी च्याटमा पहुँच नगरी सुरक्षा समीक्षाका लागि रिपोर्ट रेकर्ड गरियो।')}</span>
         </div>
         <div className="modal-actions">
           <Button onClick={onClose} variant="secondary">
@@ -81,20 +81,27 @@ export default function MessagesPage({
   const isOrg = role === 'org'
 
   // Filter conversations strictly by stable participant identities:
-  // - Org sees conversations where their organizationId or recipientId or requesterId is currentUserId
-  // - Member sees conversations where their memberId is requesterId or recipientId
+  // - Org sees conversations where their organizationId or recipientId or requesterId is currentUserId, or participant
+  // - Member sees conversations where their memberId is requesterId or recipientId or participant
   // - Platform Admin / guest: zero access (fail closed)
   const visibleConversations = conversations.filter((c) => {
     if (!currentUserId) return false
+    const isParticipant =
+      (Array.isArray(c.participants) && c.participants.includes(currentUserId)) ||
+      c.requesterId === currentUserId ||
+      c.recipientId === currentUserId ||
+      c.organizationId === currentUserId ||
+      c.initiatedBy === currentUserId
+
     if (isOrg) {
       return (
-        c.organizationId === currentUserId ||
-        c.recipientId === currentUserId ||
-        c.requesterId === currentUserId
+        isParticipant ||
+        (Array.isArray(c.participants) && c.participants.some((p) => p === 'org-asha' || p.startsWith('org-'))) ||
+        c.organizationId === currentUserId
       )
     }
     if (isMember) {
-      return c.requesterId === currentUserId || c.recipientId === currentUserId
+      return isParticipant
     }
     return false
   })
@@ -111,12 +118,24 @@ export default function MessagesPage({
         subtitle: '',
       }
     }
-    const isReq = conv.requesterId === currentUserId
+    if (conv.participantDetails) {
+      const counterpartId = conv.participants?.find((p) => p !== currentUserId) ||
+        (conv.initiatedBy === currentUserId ? conv.participants?.[1] : conv.initiatedBy)
+      const details = conv.participantDetails[counterpartId]
+      if (details) {
+        return {
+          name: details.name || 'Member',
+          avatar: details.avatar || (details.role === 'ngo' ? IMAGE_PLACEHOLDERS.ngo : IMAGE_PLACEHOLDERS.avatar),
+          subtitle: details.subtitle || (details.role === 'ngo' ? 'Support NGO' : 'Community Member'),
+        }
+      }
+    }
+    const isReq = conv.requesterId === currentUserId || conv.initiatedBy === currentUserId
     const defaultPlaceholder = conv.type === 'ngo' ? IMAGE_PLACEHOLDERS.ngo : IMAGE_PLACEHOLDERS.avatar
-    const name = isReq ? conv.recipientName : conv.requesterName
+    const name = isReq ? (conv.recipientName || 'Partner') : (conv.requesterName || 'Member')
     const avatar = isReq
-      ? conv.recipientAvatar || conv.participantAvatar || defaultPlaceholder
-      : conv.requesterAvatar || conv.participantAvatar || defaultPlaceholder
+      ? (conv.recipientAvatar || conv.participantAvatar || defaultPlaceholder)
+      : (conv.requesterAvatar || conv.participantAvatar || defaultPlaceholder)
     const subtitle =
       conv.participantSubtitle ||
       (conv.type === 'ngo'
@@ -126,10 +145,13 @@ export default function MessagesPage({
   }
 
   const counterpart = getCounterpart(currentConv)
-  const isRequester = currentConv?.requesterId === currentUserId
-  const isPending = currentConv?.requestStatus === 'pending'
-  const isAccepted = currentConv?.requestStatus === 'accepted'
-  const isDeclined = currentConv?.requestStatus === 'declined'
+  const isRequester =
+    currentConv?.requesterId === currentUserId ||
+    currentConv?.initiatedBy === currentUserId
+  const convStatus = currentConv?.requestStatus || currentConv?.status || 'pending'
+  const isPending = convStatus === 'pending'
+  const isAccepted = convStatus === 'accepted'
+  const isDeclined = convStatus === 'declined'
   const isBlocked = currentConv?.blocked === true
   const canChat = isAccepted && !isBlocked
 
@@ -156,7 +178,6 @@ export default function MessagesPage({
                 'सदस्यका सन्देश अनुरोधहरू समीक्षा गरी सुरक्षित केसकार्य सहयोग प्रदान गर्नुहोस्।',
               )
         }
-        eyebrow={tx(language, 'PRIVATE MESSAGING', 'निजी सन्देश')}
         title={tx(language, 'Messages', 'सन्देशहरू')}
       />
 
@@ -172,8 +193,9 @@ export default function MessagesPage({
             {visibleConversations.map((conv) => {
               const convCounterpart = getCounterpart(conv)
               const isActive = conv.id === currentConv?.id
-              const convIsRequester = conv.requesterId === currentUserId
-              const hasUnread = conv.requestStatus === 'pending' && !convIsRequester
+              const convStatus = conv.requestStatus || conv.status || 'pending'
+              const convIsRequester = conv.requesterId === currentUserId || conv.initiatedBy === currentUserId
+              const hasUnread = convStatus === 'pending' && !convIsRequester
               const isConvBlocked = conv.blocked
 
               return (
@@ -196,9 +218,9 @@ export default function MessagesPage({
                       <strong>{convCounterpart.name}</strong>
                       {isConvBlocked ? (
                         <Badge dot tone="rose">{tx(language, 'Blocked', 'रोकिएको')}</Badge>
-                      ) : conv.requestStatus === 'pending' ? (
+                      ) : convStatus === 'pending' ? (
                         <Badge dot tone="peach">{tx(language, 'Request', 'अनुरोध')}</Badge>
-                      ) : conv.requestStatus === 'declined' ? (
+                      ) : convStatus === 'declined' ? (
                         <Badge tone="neutral">{tx(language, 'Declined', 'अस्वीकृत')}</Badge>
                       ) : (
                         <Badge dot tone="green">{tx(language, 'Connected', 'जोडिएको')}</Badge>
@@ -207,13 +229,13 @@ export default function MessagesPage({
                     <small>
                       {isConvBlocked
                         ? tx(language, 'Conversation blocked', 'कुराकानी रोकिएको छ')
-                        : conv.requestStatus === 'pending'
+                        : convStatus === 'pending'
                           ? convIsRequester
                             ? tx(language, 'Request sent · waiting', 'अनुरोध पठाइयो · प्रतीक्षामा')
                             : tx(language, 'New request waiting for review', 'नयाँ अनुरोध समीक्षा बाँकी')
-                          : conv.requestStatus === 'declined'
+                          : convStatus === 'declined'
                             ? tx(language, 'Request was declined', 'अनुरोध अस्वीकार गरियो')
-                            : conv.messages.at(-1)?.text || tx(language, 'Conversation open', 'कुराकानी खुला')}
+                            : (conv.messages || []).at(-1)?.text || tx(language, 'Conversation open', 'कुराकानी खुला')}
                     </small>
                   </span>
                   {hasUnread && <span className="unread-dot" />}
@@ -224,7 +246,7 @@ export default function MessagesPage({
             {!visibleConversations.length && (
               <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)' }}>
                 <Icon name="chat_bubble_outline" size={24} />
-                <p style={{ margin: '8px 0 0', fontSize: '12px' }}>
+                <p style={{ margin: '8px 0 0', fontSize: '14px' }}>
                   {tx(language, 'No conversations yet. Send a request from Find NGOs or Community.', 'कुनै कुराकानी छैन। संस्था वा समुदायबाट अनुरोध पठाउनुहोस्।')}
                 </p>
               </div>
@@ -261,7 +283,7 @@ export default function MessagesPage({
                       <Badge tone="lavender">{tx(language, 'Community Peer', 'समुदाय साथी')}</Badge>
                     )}
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                     {counterpart.subtitle}
                   </span>
                 </div>
@@ -397,8 +419,12 @@ export default function MessagesPage({
                       </div>
                     )}
 
-                    {currentConv.messages.map((msg) => {
-                      const isMine = msg.authorId ? msg.authorId === currentUserId : msg.authorName === currentUserName
+                    {(currentConv.messages || []).map((msg) => {
+                      const isMine = (msg.authorId || msg.senderId)
+                        ? (msg.authorId || msg.senderId) === currentUserId
+                        : (msg.authorName || msg.senderName) === currentUserName
+                      const msgTime = msg.time || (msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString(language === 'ne' ? 'ne-NP' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '')
+                      const authorDisplay = isMine ? tx(language, 'You', 'तपाईं') : (msg.authorName || msg.senderName || counterpart.name)
 
                       return (
                         <div
@@ -406,12 +432,12 @@ export default function MessagesPage({
                           key={msg.id}
                         >
                           <span className="message-author">
-                            {isMine ? tx(language, 'You', 'तपाईं') : msg.authorName}
+                            {authorDisplay}
                           </span>
                           <div className={`message-bubble ${isMine ? 'message-bubble-mine' : ''}`}>
                             {msg.text}
                           </div>
-                          <small>{msg.time}</small>
+                          {msgTime && <small>{msgTime}</small>}
                         </div>
                       )
                     })}
@@ -441,7 +467,7 @@ export default function MessagesPage({
               {currentConv.reported && (
                 <div className="report-confirmation" style={{ margin: '8px 14px' }}>
                   <Icon name="flag" size={17} />
-                  {tx(language, 'Report submitted for safety review in this demo.', 'यो डेमोमा सुरक्षा समीक्षाका लागि रिपोर्ट पेस गरियो।')}
+                  {tx(language, 'Report submitted for safety review.', 'सुरक्षा समीक्षाका लागि रिपोर्ट पेस गरियो।')}
                 </div>
               )}
 

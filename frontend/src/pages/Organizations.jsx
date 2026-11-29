@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader } from '../components/ui.jsx'
+import { useEffect, useState } from 'react'
+import { AssetImage, Badge, Button, Card, ErrorState, Field, Icon, Modal, PageHeader, Skeleton } from '../components/ui.jsx'
 import { IMAGE_PLACEHOLDERS } from '../config/images.js'
 import { tx } from '../i18n.js'
 
@@ -29,8 +29,8 @@ function EditOrganizationModal({ open, onClose, organization, onUpdate, language
     <Modal
       description={tx(
         language,
-        'Update your public organization profile. Changes are visible across the platform in this demonstration.',
-        'तपाईंको संस्थाको सार्वजनिक विवरण अपडेट गर्नुहोस्। परिवर्तनहरू डेमोभर देखिनेछन्।',
+        'Update your public organization profile. Changes are visible across the platform.',
+        'तपाईंको संस्थाको सार्वजनिक विवरण अपडेट गर्नुहोस्। परिवर्तनहरू प्लेटफर्मभर देखिनेछन्।',
       )}
       onClose={onClose}
       open={open}
@@ -92,11 +92,6 @@ function EditOrganizationModal({ open, onClose, organization, onUpdate, language
               value={contactEmail}
             />
           </Field>
-        </div>
-
-        <div className="notice-inline notice-inline-info">
-          <Icon name="verified_user" />
-          <span>{tx(language, 'Demonstration mode: edits update local state without modifying server database.', 'डेमो मोड: सम्पादनले सर्भर डाटाबेस परिवर्तन नगरी स्थानीय रूपमा अपडेट गर्छ।')}</span>
         </div>
 
         <div className="modal-actions">
@@ -332,8 +327,8 @@ function OrganizationDetailModal({ open, onClose, organization, onNavigate, onRe
     <Modal
       description={tx(
         language,
-        'Verified demonstration partner organization profile on Naya Sahara.',
-        'नयाँ सहारामा प्रमाणित नमुना साझेदार संस्थाको विवरण।',
+        'Verified organization profile on Naya Sahara.',
+        'नयाँ सहाराको प्रमाणित संस्था प्रोफाइल।',
       )}
       onClose={onClose}
       open={open}
@@ -391,11 +386,6 @@ function OrganizationDetailModal({ open, onClose, organization, onNavigate, onRe
           </span>
         </div>
 
-        <div className="notice-inline notice-inline-info">
-          <Icon name="verified_user" />
-          <span>{tx(language, 'Demonstration organization: all details are modeled for the hackathon prototype.', 'नमुना संस्था: सबै विवरणहरू ह्याकाथन प्रदर्शनका लागि तयार गरिएका हुन्।')}</span>
-        </div>
-
         <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
           <Button onClick={onClose} variant="secondary">
             {tx(language, 'Close', 'बन्द गर्नुहोस्')}
@@ -432,8 +422,14 @@ export default function OrganizationsPage({
   onRequestConversation,
   onNavigate,
   onOpenAuth,
+  organizationId,
+  onOpenOrganization,
+  onCloseOrganization,
   activeOrgId = '',
   language,
+  loading = false,
+  error = '',
+  onRetry,
 }) {
   const [showRegistration, setShowRegistration] = useState(false)
   const [showEditProfile, setShowEditProfile] = useState(false)
@@ -441,6 +437,14 @@ export default function OrganizationsPage({
   const [query, setQuery] = useState('')
   const [locationFilter, setLocationFilter] = useState('All')
   const [categoryFilter, setCategoryFilter] = useState('All')
+
+  useEffect(() => {
+    if (!organizationId) {
+      setSelectedOrg(null)
+      return
+    }
+    setSelectedOrg(organizations.find((organization) => organization.id === organizationId) || null)
+  }, [organizationId, organizations])
 
   const isOrg = role === 'org'
   const isAdmin = role === 'admin'
@@ -495,13 +499,6 @@ export default function OrganizationsPage({
                   'नेपालभर सार्वजनिक सहयोग र सेवा दिने प्रमाणित संस्थाहरू हेर्नुहोस्।',
                 )
         }
-        eyebrow={
-          isOrg
-            ? tx(language, 'ORGANIZATION WORKSPACE', 'संस्था कार्यस्थल')
-            : isAdmin
-              ? tx(language, 'PLATFORM ADMIN', 'प्लेटफर्म प्रशासक')
-              : tx(language, 'DIRECTORY', 'निर्देशिका')
-        }
         title={
           isOrg
             ? tx(language, 'Organization Profile', 'संस्था प्रोफाइल')
@@ -529,7 +526,7 @@ export default function OrganizationsPage({
             <span className="featured-org-logo">
               <AssetImage
                 alt={myOrg.name}
-                className="organization-logo-img"
+                className="featured-org-logo-img"
                 fallbackSrc={IMAGE_PLACEHOLDERS.ngo}
                 src={myOrg.logoUrl || IMAGE_PLACEHOLDERS.ngo}
               />
@@ -541,38 +538,66 @@ export default function OrganizationsPage({
               </div>
               <p className="featured-org-category">
                 <Icon name="verified" size={16} />
-                <span>{myOrg.category || 'Skills & Reintegration'} · {myOrg.location}</span>
+                <span>{myOrg.category || 'Skills & Reintegration'} · {myOrg.location}, Nepal</span>
               </p>
+              <p className="featured-org-focus">{myOrg.focus || myOrg.description}</p>
             </div>
             <Button icon="edit" onClick={() => setShowEditProfile(true)} variant="secondary">
               {tx(language, 'Edit Profile', 'सम्पादन')}
             </Button>
           </div>
 
-          <p className="featured-org-focus">{myOrg.focus}</p>
+          <div className="featured-org-details-grid">
+            <div className="featured-org-detail-block">
+              <span className="featured-org-detail-label">
+                <Icon name="contact_phone" size={15} />
+                {tx(language, 'Contact Information', 'सम्पर्क विवरण')}
+              </span>
+              <div className="featured-org-detail-content">
+                {myOrg.contactPhone && (
+                  <span className="org-contact-pill">
+                    <Icon name="call" size={14} />
+                    <strong>{tx(language, 'Phone', 'फोन')}:</strong> {myOrg.contactPhone}
+                  </span>
+                )}
+                {myOrg.contactEmail && (
+                  <span className="org-contact-pill">
+                    <Icon name="mail" size={14} />
+                    <strong>{tx(language, 'Email', 'इमेल')}:</strong> {myOrg.contactEmail}
+                  </span>
+                )}
+                <span className="org-contact-pill">
+                  <Icon name="location_on" size={14} />
+                  <strong>{tx(language, 'Location', 'स्थान')}:</strong> {myOrg.location}, Nepal
+                </span>
+              </div>
+            </div>
 
-          <div className="featured-org-contacts">
-            {myOrg.contactPhone && (
-              <span className="org-contact-pill">
-                <Icon name="call" size={15} />
-                <strong>{tx(language, 'Phone', 'फोन')}:</strong> {myOrg.contactPhone}
+            <div className="featured-org-detail-block">
+              <span className="featured-org-detail-label">
+                <Icon name="category" size={15} />
+                {tx(language, 'Service Scope & Intake', 'सेवा क्षेत्र तथा प्रवेश')}
               </span>
-            )}
-            {myOrg.contactEmail && (
-              <span className="org-contact-pill">
-                <Icon name="mail" size={15} />
-                <strong>{tx(language, 'Email', 'इमेल')}:</strong> {myOrg.contactEmail}
-              </span>
-            )}
-            <span className="org-contact-pill">
-              <Icon name="location_on" size={15} />
-              <strong>{tx(language, 'Location', 'स्थान')}:</strong> {myOrg.location}, Nepal
-            </span>
+              <div className="featured-org-detail-content">
+                <span className="org-contact-pill">
+                  <Icon name="pin_drop" size={14} />
+                  <strong>{tx(language, 'Coverage', 'कार्यक्षेत्र')}:</strong> {myOrg.districts ? myOrg.districts.join(', ') : `${myOrg.location}`}
+                </span>
+                <span className="org-contact-pill">
+                  <Icon name="volunteer_activism" size={14} />
+                  <strong>{tx(language, 'Focus', 'मुख्य सेवा')}:</strong> {myOrg.category || 'Skills & Reintegration'}
+                </span>
+                <span className="org-contact-pill">
+                  <Icon name="groups" size={14} />
+                  <strong>{tx(language, 'Staff Roster', 'कर्मचारी सूची')}:</strong> {myOrg.caseworkerCount || 2} {tx(language, 'caseworkers', 'केसकर्मी')}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="featured-org-footer">
             <Icon name="shield_lock" size={16} />
-            <span>{tx(language, 'Only Platform Admins can modify verification status. Changes here update your demonstration profile.', 'प्लेटफर्म प्रशासकले मात्र स्वीकृति अवस्था परिवर्तन गर्न सक्छन्। यहाँ गरिएका सम्पादनले डेमो प्रोफाइल अपडेट गर्छ।')}</span>
+            <span>{tx(language, 'Official Registered Partner • Only Platform Administrators can alter verification or accreditation status.', 'आधिकारिक दर्ता भएको संस्था • केवल प्लेटफर्म प्रशासकले स्वीकृति स्थिति परिवर्तन गर्न सक्छन्।')}</span>
           </div>
         </Card>
       )}
@@ -634,6 +659,12 @@ export default function OrganizationsPage({
         </div>
       )}
 
+      {error && <ErrorState message={error} onRetry={onRetry} />}
+      {loading ? (
+        <div className="organization-grid" aria-label={tx(language, 'Loading applications', 'आवेदनहरू लोड हुँदैछन्')}>
+          {[0, 1, 2].map((item) => <Skeleton className="organization-card" height="220px" key={item} />)}
+        </div>
+      ) : (
       <div className="organization-grid">
         {filteredOrganizations.map((organization) => (
           <Card className="organization-card" key={organization.id}>
@@ -665,7 +696,10 @@ export default function OrganizationsPage({
             <div className="organization-card-footer">
               <Button
                 icon="info"
-                onClick={() => setSelectedOrg(organization)}
+                onClick={() => {
+                  if (onOpenOrganization) onOpenOrganization(organization.id)
+                  else setSelectedOrg(organization)
+                }}
                 size="small"
                 variant="secondary"
               >
@@ -714,10 +748,14 @@ export default function OrganizationsPage({
           </Card>
         )}
       </div>
+      )}
 
       <OrganizationDetailModal
         language={language}
-        onClose={() => setSelectedOrg(null)}
+        onClose={() => {
+          setSelectedOrg(null)
+          onCloseOrganization?.()
+        }}
         onNavigate={onNavigate}
         onRequestConversation={onRequestConversation}
         open={Boolean(selectedOrg)}

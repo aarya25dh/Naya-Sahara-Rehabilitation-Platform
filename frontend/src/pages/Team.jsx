@@ -69,7 +69,7 @@ function CaseworkerModal({ open, onClose, onSave, worker, language }) {
 
         <div className="notice-inline notice-inline-info">
           <Icon name="info" />
-          <span>{tx(language, 'Caseworkers do not have separate login credentials. Casework is administered by the Org Admin.', 'केसकर्मीहरूको छुट्टै लगइन हुँदैन। सम्पूर्ण कार्य संस्था प्रशासकद्वारा व्यवस्थित हुन्छ।')}</span>
+          <span>{tx(language, 'Caseworkers do not have separate login credentials. Casework is administered by the organization administrator.', 'केसकर्मीहरूको छुट्टै लगइन हुँदैन। सम्पूर्ण कार्य संस्था व्यवस्थापकद्वारा व्यवस्थित हुन्छ।')}</span>
         </div>
 
         <div className="modal-actions">
@@ -107,7 +107,6 @@ export default function TeamPage({ team, onAdd, onUpdate, onToggle, language }) 
           'Informational caseworker directory for your organization. Caseworkers do not have separate login accounts or sensitive case assignments.',
           'तपाईंको संस्थाको केसकर्मी सूची। केसकर्मीका लागि छुट्टै लगइन वा संवेदनशील केस जिम्मेवारी हुँदैन।',
         )}
-        eyebrow={tx(language, 'ORGANIZATION WORKSPACE', 'संस्था कार्यस्थल')}
         title={tx(language, 'Caseworker Directory', 'केसकर्मी निर्देशिका')}
         action={
           <Button icon="person_add" onClick={() => setShowAddModal(true)}>
@@ -118,7 +117,7 @@ export default function TeamPage({ team, onAdd, onUpdate, onToggle, language }) 
 
       <div className="notice-inline notice-inline-info approval-note">
         <Icon name="badge" />
-        <span>{tx(language, 'Staff roster is demonstration-only. No individual accounts, court dates, or case assignments are maintained.', 'कर्मचारी सूची केवल नमुना प्रदर्शनका लागि हो। कुनै व्यक्तिगत खाता, अदालतका मिति वा केस जिम्मेवारी राखिँदैन।')}</span>
+        <span>{tx(language, 'No individual accounts, court dates, or case assignments are maintained.', 'कुनै व्यक्तिगत खाता, अदालतका मिति वा केस जिम्मेवारी राखिँदैन।')}</span>
       </div>
 
       <div className="team-list">

@@ -1,450 +1,364 @@
-import { useState } from 'react'
-import { AssetImage, Badge, Button, Card, Icon, Modal } from '../components/ui.jsx'
-import { IMAGE_PATHS, IMAGE_PLACEHOLDERS } from '../config/images.js'
+import { Link } from 'react-router-dom'
+import { Badge, Card, EmptyState, ErrorState, Icon, Skeleton } from '../components/ui.jsx'
+import SlotImage from '../components/SlotImage.jsx'
+import { IMAGE_PATHS, noticeImage, orgImage } from '../config/images.js'
 import { tx } from '../i18n.js'
+
+function isPublished(notice) {
+  return (
+    (notice.publicationStatus === 'published' || (!notice.publicationStatus && notice.status === 'approved')) &&
+    (notice.reviewStatus === 'approved' || (!notice.reviewStatus && notice.status === 'approved'))
+  )
+}
+
+function noticeDate(notice) {
+  const value = notice.publishedAt || notice.publicationDate || notice.createdAt
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) ? date.getTime() : 0
+}
+
+function formatDate(value, language) {
+  if (!value) return tx(language, 'Not specified', 'उल्लेख गरिएको छैन')
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleDateString(language === 'ne' ? 'ne-NP' : 'en', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+}
+
+function LoadingCards({ count = 3, className = '' }) {
+  return (
+    <div className={className}>
+      {Array.from({ length: count }, (_, index) => (
+        <div className="public-card-skeleton" key={index}>
+          <Skeleton height="180px" />
+          <Skeleton height="24px" width="70%" />
+          <Skeleton height="16px" width="48%" />
+          <Skeleton height="16px" width="88%" />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function LandingPage({
   language,
-  onLanguageChange,
-  onEnterGuest,
-  onOpenAuth,
-  organizations,
-  notices,
+  organizations = [],
+  organizationsLoading = false,
+  organizationsError = '',
+  notices = [],
+  noticesLoading = false,
+  noticesError = '',
+  onRetryOrganizations,
+  onRetryNotices,
 }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [donateOpen, setDonateOpen] = useState(false)
-
-  const verifiedNgos = organizations.filter((org) => org.status === 'approved').slice(0, 3)
-  const publishedNotices = notices.filter((notice) => notice.status === 'approved').slice(0, 3)
-
-  const navLinks = [
-    { href: '#landing-top', en: 'Home', ne: 'गृहपृष्ठ' },
-    { href: '#landing-about', en: 'About', ne: 'हाम्रो बारेमा' },
-    { href: '#landing-ngos', en: 'Organizations', ne: 'संस्थाहरू' },
-    { href: '#landing-notices', en: 'Notices', ne: 'सूचनाहरू' },
-  ]
+  const verifiedOrganizations = organizations
+    .filter((organization) => organization.verificationStatus === 'verified')
+    .slice(0, 3)
+  const latestNotices = notices
+    .filter(isPublished)
+    .sort((a, b) => noticeDate(b) - noticeDate(a))
+    .slice(0, 3)
 
   const steps = [
     {
-      icon: 'verified_user',
-      title: tx(language, '1. Verified NGOs publish support', '१. स्वीकृत संस्थाले सहयोग साझा गर्छन्'),
-      body: tx(
-        language,
-        'Registered NGOs receive Platform Admin verification and share public training, job, and aid notices.',
-        'दर्ता भएका संस्थाले प्लेटफर्म प्रशासकको स्वीकृतिपछि तालिम, रोजगारी र सहयोग सूचना प्रकाशित गर्छन्।',
-      ),
+      icon: 'apartment',
+      title: tx(language, 'An NGO registers', 'संस्था दर्ता हुन्छ'),
+      text: tx(language, 'A Platform Admin reviews the organization before its public profile is listed.', 'प्लेटफर्म प्रशासकले सार्वजनिक सूचीमा राख्नुअघि संस्थाको समीक्षा गर्छन्।'),
     },
     {
-      icon: 'badge',
-      title: tx(language, '2. Women join with a handover code', '२. महिलाहरू हस्तान्तरण कोडबाट जोडिन्छिन्'),
-      body: tx(
-        language,
-        'Using an NGO handover code, a woman picks a nickname, password, and illustrated avatar—no email or phone required.',
-        'संस्थाले दिएको कोड, उपनाम, पासवर्ड र चित्रित अवतार छानी इमेल वा फोनबिनै खाता बनाइन्छ।',
-      ),
+      icon: 'assignment_turned_in',
+      title: tx(language, 'A caseworker prepares a handover', 'केसवर्करले हस्तान्तरण तयारी गर्छन्'),
+      text: tx(language, 'The caseworker records service reminders and gives the woman a one-time claim code at release.', 'केसवर्करले सेवा सम्झना टिपोट गरी रिहाइमा महिलालाई एकपटक प्रयोग हुने दाबी कोड दिन्छन्।'),
     },
     {
-      icon: 'campaign',
-      title: tx(language, '3. Understandable public notices', '३. सहज सरकारी र संस्थागत सूचना'),
-      body: tx(
-        language,
-        'Government and NGO notices stay paired with translations, simplified summaries, and read-aloud support.',
-        'सरकारी र संस्थागत सूचनाहरू अनुवाद, सरल सारांश र पढेर सुनाउने सुविधাসহ उपलब्ध हुन्छन्।',
-      ),
-    },
-    {
-      icon: 'forum',
-      title: tx(language, '4. Safe, request-gated chat', '४. सुरक्षित र अनुमति-आधारित संवाद'),
-      body: tx(
-        language,
-        'Women send text-only message requests to NGOs or opted-in community members; chat opens only after acceptance.',
-        'महिलाले संस्था वा समुदाय सदस्यलाई सन्देश अनुरोध पठाउँछिन् र स्वीकारपछि मात्र पाठ संवाद खुल्छ।',
-      ),
+      icon: 'explore',
+      title: tx(language, 'A woman finds public support', 'महिलाले सार्वजनिक सहयोग खोज्छिन्'),
+      text: tx(language, 'With a nickname and PIN, she can browse public opportunities and notices.', 'उपनाम र PIN प्रयोग गरी उनले सार्वजनिक अवसर र सूचनाहरू हेर्न सक्छिन्।'),
     },
   ]
 
   return (
-    <div className="landing-page" id="landing-top">
-      <header className="landing-navbar">
-        <div className="landing-container landing-navbar-inner">
-          <a className="landing-brand" href="#landing-top">
-            <AssetImage
-              alt="Naya Sahara"
-              className="landing-brand-logo"
-              fallbackSrc={IMAGE_PATHS.branding.logoMark}
-              src={IMAGE_PATHS.branding.logo}
-            />
-          </a>
-
-          <nav aria-label={tx(language, 'Public navigation', 'सार्वजनिक नेभिगेसन')} className="landing-nav-links">
-            {navLinks.map((link) => (
-              <a className="landing-nav-link" href={link.href} key={link.href}>
-                {tx(language, link.en, link.ne)}
-              </a>
-            ))}
-          </nav>
-
-          <div className="landing-nav-actions">
-            <div aria-label="Language" className="language-toggle">
-              <button
-                aria-pressed={language === 'ne'}
-                className={language === 'ne' ? 'language-active' : ''}
-                onClick={() => onLanguageChange('ne')}
-                type="button"
-              >
-                नेपाली
-              </button>
-              <button
-                aria-pressed={language === 'en'}
-                className={language === 'en' ? 'language-active' : ''}
-                onClick={() => onLanguageChange('en')}
-                type="button"
-              >
-                EN
-              </button>
-            </div>
-            <Button onClick={() => onEnterGuest('home')} variant="secondary">
-              {tx(language, 'Guest browse', 'अतिथि मोड')}
-            </Button>
-            <Button onClick={() => onOpenAuth('login')} variant="secondary">
-              {tx(language, 'Login', 'लगइन')}
-            </Button>
-            <Button onClick={() => onOpenAuth('register')}>
-              {tx(language, 'Register', 'दर्ता')}
-            </Button>
-            <button
-              aria-expanded={mobileMenuOpen}
-              aria-label={tx(language, 'Toggle menu', 'मेनु खोल्नुहोस्')}
-              className="icon-button landing-mobile-toggle"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              type="button"
-            >
-              <Icon name={mobileMenuOpen ? 'close' : 'menu'} />
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <div className="landing-mobile-drawer">
-            <nav aria-label={tx(language, 'Mobile navigation', 'मोबाइल नेभिगेसन')} className="landing-mobile-links">
-              {navLinks.map((link) => (
-                <a
-                  href={link.href}
-                  key={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {tx(language, link.en, link.ne)}
-                </a>
-              ))}
-            </nav>
-            <div className="landing-mobile-buttons">
-              <Button onClick={() => { setMobileMenuOpen(false); onEnterGuest('home') }} variant="secondary">
-                {tx(language, 'Browse as Guest', 'अतिथिको रूपमा हेर्नुहोस्')}
-              </Button>
-              <Button onClick={() => { setMobileMenuOpen(false); onOpenAuth('login') }} variant="secondary">
-                {tx(language, 'Login', 'लगइन')}
-              </Button>
-              <Button onClick={() => { setMobileMenuOpen(false); onOpenAuth('register') }}>
-                {tx(language, 'Register', 'दर्ता')}
-              </Button>
-            </div>
-          </div>
-        )}
-      </header>
-
-      <main>
-        <section className="landing-hero">
-          <div className="landing-container landing-hero-grid">
-            <div className="landing-hero-copy">
-              <Badge dot tone="lavender">
-                {tx(language, 'HACKATHON PROTOTYPE · SYNTHETIC DEMO DATA', 'ह्याकाथन प्रोटोटाइप · नमुना डेटा मात्र')}
-              </Badge>
-              <h1>
-                {tx(
-                  language,
-                  'Continuity of support and dignified new beginnings across Nepal.',
-                  'नेपालभर महिलाहरूका लागि निरन्तर सहयोग र मर्यादित नयाँ सुरुवात।',
-                )}
-              </h1>
-              <p>
-                {tx(
-                  language,
-                  'Naya Sahara connects verified support organizations, understandable public notices, skill opportunities, and safe pseudonymous peer communication—without requiring real names, email addresses, or phone numbers from women.',
-                  'नयाँ सहाराले स्वीकृत सहयोग संस्थाहरू, सहज सरकारी तथा संस्थागत सूचनाहरू, सीपका अवसर र सुरक्षित उपनाम-आधारित संवादलाई एकै ठाउँमा जोड्छ—महिलाहरूका लागि इमेल वा फोन नम्बरबिना नै।',
-                )}
-              </p>
-              <div className="landing-hero-cta">
-                <Button icon="explore" onClick={() => onEnterGuest('home')}>
-                  {tx(language, 'Browse as Guest', 'अतिथिको रूपमा हेर्नुहोस्')}
-                </Button>
-                <Button icon="login" onClick={() => onOpenAuth('login')} variant="secondary">
-                  {tx(language, 'Member & NGO Login', 'सदस्य र संस्था लगइन')}
-                </Button>
-                <Button icon="person_add" onClick={() => onOpenAuth('register')} variant="secondary">
-                  {tx(language, 'Register with Code', 'कोडबाट दर्ता गर्नुहोस्')}
-                </Button>
-              </div>
-              <div className="landing-trust-strip">
-                <span><Icon name="visibility_off" size={18} />{tx(language, 'Nickname & avatar identity', 'उपनाम र चित्रित अवतार पहिचान')}</span>
-                <span><Icon name="verified_user" size={18} />{tx(language, 'Admin-reviewed public notices', 'प्रशासकद्वारा समीक्षित सूचना')}</span>
-                <span><Icon name="lock" size={18} />{tx(language, 'Text-only request-gated chat', 'अनुरोध-आधारित सुरक्षित संवाद')}</span>
-              </div>
-            </div>
-
-            <div className="landing-hero-media">
-              <AssetImage
-                alt={tx(
-                  language,
-                  'Women connecting with community support services in Nepal',
-                  'नेपालमा सामुदायिक सहयोग सेवासँग जोडिँदै गरेका महिलाहरू',
-                )}
-                className="landing-hero-img"
-                fallbackSrc={IMAGE_PLACEHOLDERS.heroSupport}
-                src={IMAGE_PATHS.hero.support}
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section landing-section-soft">
-          <div className="landing-container landing-split-grid">
-            <Card className="landing-intro-card">
-              <div className="landing-intro-media">
-                <AssetImage
-                  alt={tx(
-                    language,
-                    'Women participating in a supportive community session',
-                    'सहयोगी सामुदायिक सत्रमा सहभागी महिलाहरू',
-                  )}
-                  className="landing-card-img"
-                  fallbackSrc={IMAGE_PLACEHOLDERS.heroCommunity}
-                  src={IMAGE_PATHS.hero.community}
-                />
-              </div>
-              <div className="landing-intro-body">
-                <p className="eyebrow">{tx(language, 'SAFE COMMUNITY', 'सुरक्षित समुदाय')}</p>
-                <h2>{tx(language, 'Pseudonymous peer connection without public exposure', 'सार्वजनिक पहिचानबिनाको सुरक्षित सामुदायिक सम्पर्क')}</h2>
-                <p>
-                  {tx(
-                    language,
-                    'Women who opt into Your Community are represented only by a nickname, an illustrated avatar, approximate district or municipality, and optional skills—never real photos or legal details.',
-                    'समुदाय निर्देशिकामा स्वेच्छाले जोडिने महिलाहरू केवल उपनाम, चित्रित अवतार, अनुमानित जिल्ला/नगरपालिका र वैकल्पिक सीपका आधारमा चिनिन्छिन्।',
-                  )}
-                </p>
-              </div>
-            </Card>
-
-            <Card className="landing-intro-card">
-              <div className="landing-intro-media">
-                <AssetImage
-                  alt={tx(
-                    language,
-                    'Skills training and employment readiness workshop',
-                    'सीप तालिम र रोजगारी तयारी कार्यशाला',
-                  )}
-                  className="landing-card-img"
-                  fallbackSrc={IMAGE_PLACEHOLDERS.heroEmpowerment}
-                  src={IMAGE_PATHS.hero.empowerment}
-                />
-              </div>
-              <div className="landing-intro-body">
-                <p className="eyebrow">{tx(language, 'PRACTICAL OPPORTUNITIES', 'व्यावहारिक अवसर')}</p>
-                <h2>{tx(language, 'Training, employment, legal aid, and government updates in one place', 'तालिम, रोजगारी, कानुनी सहायता र सरकारी जानकारी एकै ठाउँमा')}</h2>
-                <p>
-                  {tx(
-                    language,
-                    'Browse NGO opportunities and official public notices by district and category, compare original and translated text, and listen using browser read-aloud.',
-                    'जिल्ला र वर्ग अनुसार संस्थागत अवसर र सरकारी सूचना खोज्नुहोस्, मूल र अनुवादित पाठ सँगै हेर्नुहोस् र पढेर सुनाउने सुविधा प्रयोग गर्नुहोस्।',
-                  )}
-                </p>
-              </div>
-            </Card>
-          </div>
-        </section>
-
-        <section className="landing-section">
-          <div className="landing-container">
-            <div className="landing-section-head">
-              <div>
-                <p className="eyebrow">{tx(language, 'HOW IT WORKS', 'कसरी काम गर्छ')}</p>
-                <h2>{tx(language, 'Designed for clarity, dignity, and low-friction access', 'स्पष्टता, मर्यादा र सहज पहुँचका लागि बनाइएको')}</h2>
-              </div>
-            </div>
-            <div className="landing-steps-grid">
-              {steps.map((step) => (
-                <Card className="landing-step-card" key={step.title}>
-                  <div className="stat-icon stat-icon-lavender"><Icon name={step.icon} size={22} /></div>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section landing-section-soft" id="landing-ngos">
-          <div className="landing-container">
-            <div className="landing-section-head">
-              <div>
-                <p className="eyebrow">{tx(language, 'VERIFIED ORGANIZATIONS', 'स्वीकृत संस्थाहरू')}</p>
-                <h2>{tx(language, 'Featured support organizations (demo directory)', 'प्रमुख सहयोग संस्थाहरू (नमुना सूची)')}</h2>
-              </div>
-              <Button icon="apartment" onClick={() => onEnterGuest('organizations')} variant="secondary">
-                {tx(language, 'Browse all NGOs', 'सबै संस्था हेर्नुहोस्')}
-              </Button>
-            </div>
-            <div className="organization-grid">
-              {verifiedNgos.map((org) => (
-                <Card className="organization-card" key={org.id}>
-                  <div className="organization-card-heading">
-                    <span className="organization-logo">
-                      <AssetImage
-                        alt={org.name}
-                        className="organization-logo-img"
-                        fallbackSrc={IMAGE_PLACEHOLDERS.ngo}
-                        src={org.logoUrl || IMAGE_PLACEHOLDERS.ngo}
-                      />
-                    </span>
-                    <div className="organization-title">
-                      <h3>{org.name}</h3>
-                      <span><Icon name="location_on" size={16} />{org.location}</span>
-                    </div>
-                    <Badge dot tone="green">{tx(language, 'Verified', 'स्वीकृत')}</Badge>
-                  </div>
-                  <p>{org.focus}</p>
-                  <div className="organization-card-footer">
-                    <span><Icon name="call" size={16} />{org.contactPhone || tx(language, 'Demo contact', 'नमुना सम्पर्क')}</span>
-                    <Button onClick={() => onEnterGuest('organizations')} variant="secondary">
-                      {tx(language, 'View profile', 'प्रोफाइल हेर्नुहोस्')}
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section" id="landing-notices">
-          <div className="landing-container">
-            <div className="landing-section-head">
-              <div>
-                <p className="eyebrow">{tx(language, 'PUBLIC INFORMATION', 'सार्वजनिक जानकारी')}</p>
-                <h2>{tx(language, 'Recent reviewed public notices', 'हालै समीक्षा गरिएका सार्वजनिक सूचनाहरू')}</h2>
-              </div>
-              <Button icon="campaign" onClick={() => onEnterGuest('notices')} variant="secondary">
-                {tx(language, 'View all notices', 'सबै सूचना हेर्नुहोस्')}
-              </Button>
-            </div>
-            <div className="landing-notices-grid">
-              {publishedNotices.map((notice) => (
-                <Card className="landing-notice-card" key={notice.id}>
-                  <div className="landing-notice-top">
-                    <Badge dot tone="green">{tx(language, 'Published', 'प्रकाशित')}</Badge>
-                    <span><Icon name="location_on" size={15} />{notice.location}</span>
-                  </div>
-                  <h3>{notice.title}</h3>
-                  <p>{language === 'ne' ? notice.translation || notice.original : notice.original}</p>
-                  <div className="landing-notice-meta">
-                    <span><Icon name="calendar_month" size={15} />{tx(language, 'Deadline', 'अन्तिम मिति')}: {notice.deadline}</span>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section landing-section-soft" id="landing-about">
-          <div className="landing-container landing-about-grid">
-            <div>
-              <p className="eyebrow">{tx(language, 'ABOUT NAYA SAHARA', 'नयाँ सहाराको बारेमा')}</p>
-              <h2>{tx(language, 'Built around privacy, continuity, and human dignity', 'गोपनीयता, निरन्तरता र मानवीय मर्यादामा आधारित')}</h2>
-              <p>
-                {tx(
-                  language,
-                  'Women transitioning during and after incarceration often lose track of scattered training programs, legal-aid desks, and social support. Naya Sahara bridges organizations and public information without collecting unnecessary case histories, medical diagnoses, or real legal identities.',
-                  'कारागार अवधि र रिहाइपछि महिलाहरूका लागि तालिम, कानुनी सहायता र सामाजिक सहयोगका जानकारी छरिएका हुन्छन्। नयाँ सहाराले अनावश्यक व्यक्तिगत विवरण, कानुनी फाइल वा चिकित्सा निदान नराखी संस्था र सार्वजनिक अवसरहरू जोड्छ।',
-                )}
-              </p>
-            </div>
-            <Card className="landing-partner-card" id="landing-partners">
-              <p className="eyebrow">{tx(language, 'PARTNERS & FUNDERS (PLACEHOLDERS)', 'साझेदार र सहयोगी (नमुना स्थान)')}</p>
-              <h3>{tx(language, 'Built for the WLiT Fellowship 2026/27 Hackathon', 'WLiT फेलोशिप २०२६/२७ ह्याकाथनका लागि निर्मित')}</h3>
-              <p>
-                {tx(
-                  language,
-                  'No external funders or NGO partnerships are claimed in this hackathon build. Verified partner and supporter logos will appear here after real-world onboarding.',
-                  'यस ह्याकाथन संस्करणमा कुनै वास्तविक दाता वा साझेदारी दाबी गरिएको छैन। वास्तविक सहकार्यपछि मात्र साझेदार विवरण यहाँ राखिनेछ।',
-                )}
-              </p>
-              <div className="landing-partner-slots">
-                <span className="partner-slot">{tx(language, 'Partner slot 1 (Placeholder)', 'साझेदार स्थान १ (नमुना)')}</span>
-                <span className="partner-slot">{tx(language, 'Funder slot 2 (Placeholder)', 'सहयोगी स्थान २ (नमुना)')}</span>
-              </div>
-              <div className="landing-donate-row">
-                <Button icon="volunteer_activism" onClick={() => setDonateOpen(true)} variant="secondary">
-                  {tx(language, 'Donate (Demo info)', 'सहयोग जानकारी (डेमो)')}
-                </Button>
-              </div>
-            </Card>
-          </div>
-        </section>
-      </main>
-
-      <footer className="landing-footer">
-        <div className="landing-container landing-footer-grid">
-          <div>
-            <strong>Naya Sahara · नयाँ सहारा</strong>
-            <p>
+    <div className="public-page landing-page">
+      <section className="public-section public-section-paper landing-hero">
+        <div className="container landing-hero-grid">
+          <div className="landing-hero-copy">
+            <span className="hero-brand-title">
+              Naya Sahara · नयाँ सहारा
+            </span>
+            <h1 className="landing-hero-heading">
+              {tx(language, 'Support that continues beyond release.', 'रिहाइपछि पनि निरन्तर रहने सहयोग।')}
+            </h1>
+            <p className="landing-hero-desc">
               {tx(
                 language,
-                'Service discovery and safe communication prototype. Synthetic demo data only; not legal advice.',
-                'सहयोग खोज र सुरक्षित संवाद प्रोटोटाइप। नमुना डेटा मात्र; कानुनी सल्लाह होइन।',
+                'Naya Sahara helps NGOs and caseworkers connect women in Nepal with service support, verified organizations and public opportunities.',
+                'नयाँ सहाराले नेपालका गैरसरकारी संस्था र केसवर्करलाई महिलासँग सेवा सहयोग, प्रमाणित संस्था र सार्वजनिक अवसर जोड्न मद्दत गर्छ।'
+              )}
+            </p>
+            <div className="landing-hero-cta">
+              <Link className="button button-primary" to="/login">{tx(language, 'Get started', 'सुरु गर्नुहोस्')}</Link>
+              <Link className="button button-secondary" to="/organizations">{tx(language, 'Find support', 'सहयोग खोज्नुहोस्')}</Link>
+            </div>
+            <div className="landing-hero-auth-links">
+              <span>{tx(language, 'Already a member?', 'पहिले नै सदस्य हुनुहुन्छ?')}</span>
+              <Link className="hero-auth-link" to="/login">{tx(language, 'Sign in', 'लगइन गर्नुहोस्')}</Link>
+              <span className="hero-auth-divider" aria-hidden="true">·</span>
+              <Link className="hero-auth-link" to="/register">{tx(language, 'Create account', 'खाता बनाउनुहोस्')}</Link>
+            </div>
+          </div>
+          <div className="public-image-frame landing-hero-media">
+            <SlotImage
+              alt={{
+                en: 'Women in Nepal collaborating and accessing community support',
+                ne: 'सामुदायिक सहयोग र अवसरमा सहभागी हुँदै गरेका नेपाली महिलाहरू',
+              }}
+              className="landing-hero-img"
+              fit="cover"
+              language={language}
+              priority
+              ratio="4 / 3"
+              slot="home.hero"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="public-section public-section-sand">
+        <div className="container">
+          <div className="public-section-heading">
+            <h2>{tx(language, 'How it works', 'कसरी काम गर्छ')}</h2>
+          </div>
+          <ol className="home-steps">
+            {steps.map((step, index) => (
+              <li className="home-step" key={step.title}>
+                <span className="home-step-icon"><Icon name={step.icon} size={24} /></span>
+                <span className="home-step-number">{String(index + 1).padStart(2, '0')}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="public-section public-section-paper">
+        <div className="container">
+          <div className="public-section-heading public-section-heading-row">
+            <div>
+              <h2>{tx(language, 'Featured verified organizations', 'प्रमुख प्रमाणित संस्थाहरू')}</h2>
+              {!organizationsLoading && !organizationsError && (
+                <p>{tx(language, `${verifiedOrganizations.length} verified organizations`, `${verifiedOrganizations.length} प्रमाणित संस्था`)}</p>
+              )}
+            </div>
+            <Link className="public-text-link" to="/organizations">{tx(language, 'View all organizations', 'सबै संस्था हेर्नुहोस्')}</Link>
+          </div>
+          {organizationsLoading ? (
+            <LoadingCards className="public-card-grid public-card-grid-three" />
+          ) : (
+            <>
+              {organizationsError && !verifiedOrganizations.length && (
+                <ErrorState
+                  message={tx(language, 'Organizations could not be refreshed. Showing available directory data.', 'संस्थाहरूको नयाँ विवरण ल्याउन सकिएन। उपलब्ध निर्देशिका देखाइँदैछ।')}
+                  onRetry={onRetryOrganizations}
+                />
+              )}
+              {verifiedOrganizations.length ? (
+                <div className="public-card-grid public-card-grid-three">
+                  {verifiedOrganizations.map((organization) => {
+                    const tags = [
+                      ...(Array.isArray(organization.focusTags) ? organization.focusTags : []),
+                      organization.category,
+                      ...String(organization.focus || '').split(/[;,]/).map((tag) => tag.trim()),
+                    ].filter(Boolean).slice(0, 3)
+                    return (
+                      <Card className="public-org-card" key={organization.id}>
+                        <Link className="public-card-image" to={`/organizations/${organization.id}`}>
+                          <SlotImage
+                            {...orgImage(organization.id, 'cover')}
+                            alt={{
+                              en: `Support services offered by ${organization.name}`,
+                              ne: `${organization.name} ले दिने सहयोग सेवाहरू`,
+                            }}
+                            language={language}
+                          />
+                        </Link>
+                        <div className="public-card-content" style={{ display: 'flex', flexDirection: 'column' }}>
+                          <div className="public-card-title-row">
+                            <h3><Link to={`/organizations/${organization.id}`}>{organization.name}</Link></h3>
+                            <span className="verified-mark" title={tx(language, 'Verified organization', 'प्रमाणित संस्था')}>
+                              <SlotImage
+                                alt={tx(language, 'Verified organization', 'प्रमाणित संस्था')}
+                                className="verified-mark-image"
+                                ratio="1 / 1"
+                                src={IMAGE_PATHS.icons.verifiedBadge}
+                              />
+                            </span>
+                          </div>
+                          <p className="public-card-location"><Icon name="location_on" size={18} />{organization.location}</p>
+                          {(organization.shortDescription || organization.focus) && (
+                            <p style={{ margin: '6px 0 10px', fontSize: '13px', color: 'var(--ink)', lineHeight: '1.45', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              {organization.shortDescription || organization.focus}
+                            </p>
+                          )}
+                          <div className="public-tag-list" style={{ marginBottom: '12px' }}>
+                            {tags.map((tag) => <span className="public-tag" key={tag}>{tag}</span>)}
+                          </div>
+                          <div style={{ marginTop: 'auto', paddingTop: '10px', borderTop: '1px solid var(--line)' }}>
+                            <Link
+                              className="button button-secondary"
+                              style={{ width: '100%', textAlign: 'center', justifyContent: 'center', fontSize: '13px', padding: '7px 12px' }}
+                              to={`/organizations/${organization.id}`}
+                            >
+                              {tx(language, 'View organisation', 'संस्था हेर्नुहोस्')}
+                            </Link>
+                          </div>
+                        </div>
+                      </Card>
+                    )
+                  })}
+                </div>
+              ) : (
+                <EmptyState
+                  illustration="empty.organizations"
+                  title={tx(language, 'No verified organizations are listed yet', 'अहिलेसम्म प्रमाणित संस्था सूचीबद्ध छैनन्')}
+                  text={tx(language, 'Please check again later or browse public notices.', 'पछि फेरि हेर्नुहोस् वा सार्वजनिक सूचनाहरू हेर्नुहोस्।')}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="public-section public-section-sand">
+        <div className="container">
+          <div className="public-section-heading public-section-heading-row">
+            <div>
+              <h2>{tx(language, 'Latest public notices', 'नयाँ सार्वजनिक सूचनाहरू')}</h2>
+              {!noticesLoading && !noticesError && (
+                <p>{tx(language, `${latestNotices.length} recent published notices`, `${latestNotices.length} हालै प्रकाशित सूचना`)}</p>
+              )}
+            </div>
+            <Link className="public-text-link" to="/notices">{tx(language, 'View all notices', 'सबै सूचना हेर्नुहोस्')}</Link>
+          </div>
+          {noticesLoading ? (
+            <LoadingCards className="public-card-grid public-card-grid-three" />
+          ) : (
+            <>
+              {noticesError && (
+                <ErrorState
+                  message={tx(language, 'Notices could not be loaded. Please retry.', 'सूचनाहरू लोड गर्न सकिएन। कृपया पुन: प्रयास गर्नुहोस्।')}
+                  onRetry={onRetryNotices}
+                />
+              )}
+              {latestNotices.length ? (
+                <div className="public-card-grid public-card-grid-three">
+                  {latestNotices.map((notice) => {
+                    const government = notice.source === 'gov' || notice.sourceType === 'government'
+                    const summary = language === 'ne'
+                      ? notice.simplifiedSummary || notice.nepaliTranslation || notice.translation || notice.original
+                      : notice.englishTranslation || notice.original || notice.translation
+                    return (
+                      <Card className="public-notice-card" key={notice.id}>
+                        <Link className="public-card-image" to={`/notices/${notice.id}`}>
+                          <SlotImage
+                            {...noticeImage(notice, government ? 'government' : 'ngo')}
+                            language={language}
+                          />
+                        </Link>
+                        <div className="public-card-content">
+                          <div className="public-notice-meta">
+                            <Badge tone={government ? 'slate' : 'sage'}>{government ? tx(language, 'Government', 'सरकार') : tx(language, 'NGO', 'संस्था')}</Badge>
+                            <span>{formatDate(notice.publishedAt || notice.publicationDate, language)}</span>
+                          </div>
+                          <h3><Link to={`/notices/${notice.id}`}>{language === 'ne' && notice.nepaliTitle ? notice.nepaliTitle : notice.title}</Link></h3>
+                          <p>{summary || tx(language, 'Public notice details are available.', 'सार्वजनिक सूचनाको विवरण उपलब्ध छ।')}</p>
+                          <div className="public-notice-detail-line">
+                            <span><Icon name="location_on" size={17} />{notice.location || tx(language, 'Nepal', 'नेपाल')}</span>
+                            <span><Icon name="event" size={17} />{tx(language, 'Deadline', 'अन्तिम मिति')}: {formatDate(notice.deadline, language)}</span>
+                          </div>
+                        </div>
+                      </Card>
+                    )
+                  })}
+                </div>
+              ) : (
+                <EmptyState
+                  illustration="empty.notices"
+                  title={tx(language, 'No published notices yet', 'अहिलेसम्म प्रकाशित सूचना छैन')}
+                  text={tx(language, 'Published government and NGO notices will appear here.', 'प्रकाशित सरकारी र संस्थागत सूचना यहाँ देखिनेछन्।')}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="public-section public-section-paper">
+        <div className="container privacy-section">
+          <div className="public-image-frame">
+            <SlotImage language={language} slot="home.privacy" />
+          </div>
+          <div className="privacy-section-copy">
+            <h2>{tx(language, 'Privacy and safety come first', 'गोपनीयता र सुरक्षा पहिलो प्राथमिकता')}</h2>
+            <p>{tx(language, 'Naya Sahara is designed around pseudonymous profiles and a limited service record. Women use a nickname; access begins with a handover code; chat starts only after a message request is accepted.', 'नयाँ सहारा उपनाममा आधारित प्रोफाइल र सीमित सेवा अभिलेखलाई ध्यानमा राखेर बनाइएको हो। महिलाले उपनाम प्रयोग गर्छिन्; पहुँच हस्तान्तरण कोडबाट सुरु हुन्छ; सन्देश अनुरोध स्वीकार भएपछि मात्र कुराकानी खुल्छ।')}</p>
+            <ul className="privacy-feature-list">
+              <li><Icon name="visibility_off" />{tx(language, 'Nickname-only member profiles', 'उपनाममा आधारित सदस्य प्रोफाइल')}</li>
+              <li><Icon name="key" />{tx(language, 'One-time handover-code access', 'एकपटक प्रयोग हुने हस्तान्तरण कोड')}</li>
+              <li><Icon name="logout" />{tx(language, 'Quick Exit control', 'छिटो बाहिरिने सुविधा')}</li>
+              <li><Icon name="chat" />{tx(language, 'Text-only chat with message requests', 'सन्देश अनुरोधसहितको पाठ संवाद')}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="public-section public-section-sand">
+        <div className="container" style={{ textAlign: 'center', maxWidth: '840px', margin: '0 auto' }}>
+          <div className="public-section-heading">
+            <h2>{tx(language, 'Community & Reintegration', 'समुदाय र पुनःस्थापना')}</h2>
+            <p style={{ maxWidth: '640px', margin: '0.5rem auto 1.5rem', lineHeight: '1.6' }}>
+              {tx(
+                language,
+                'Reintegration thrives on encouragement and shared experiences. Our opt-in community directory allows registered members to connect with peers in their region, exchange encouragement, and explore opportunities without revealing private legal records.',
+                'पुनःस्थापना आपसी हौसला र साझा अनुभवबाट बलियो हुन्छ। हाम्रो ऐच्छिक समुदाय निर्देशिकाले दर्ता भएका सदस्यहरूलाई आफ्नो क्षेत्रका साथीहरूसँग जोडिन, अनुभव साटासाट गर्न र कानुनी विवरण नखुलाई अवसर खोज्न सहयोग पुर्‍याउँछ।'
               )}
             </p>
           </div>
-          <div>
-            <strong>{tx(language, 'Explore', 'अन्वेषण')}</strong>
-            <ul>
-              <li><a href="#landing-about">{tx(language, 'About Us', 'हाम्रो बारेमा')}</a></li>
-              <li><button className="footer-link-btn" onClick={() => onEnterGuest('organizations')} type="button">{tx(language, 'Guest NGO Directory', 'अतिथि संस्था सूची')}</button></li>
-              <li><button className="footer-link-btn" onClick={() => onEnterGuest('notices')} type="button">{tx(language, 'Public Notices', 'सार्वजनिक सूचना')}</button></li>
-            </ul>
-          </div>
-          <div>
-            <strong>{tx(language, 'Account Access', 'खाता पहुँच')}</strong>
-            <ul>
-              <li><button className="footer-link-btn" onClick={() => onOpenAuth('login')} type="button">{tx(language, 'Login', 'लगइन')}</button></li>
-              <li><button className="footer-link-btn" onClick={() => onOpenAuth('register')} type="button">{tx(language, 'Register with Handover Code', 'हस्तान्तरण कोडबाट दर्ता')}</button></li>
-              <li><span>{tx(language, 'Demo contact: demo@nayasahara.example', 'नमुना सम्पर्क: demo@nayasahara.example')}</span></li>
-            </ul>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem', textAlign: 'left' }}>
+            <Card style={{ padding: '1.25rem' }}>
+              <Icon name="groups" size={24} style={{ color: 'var(--sage)', marginBottom: '8px' }} />
+              <h3 style={{ fontSize: '17px', margin: '0 0 6px 0' }}>{tx(language, 'Peer Solidarity', 'साथी ऐक्यबद्धता')}</h3>
+              <p style={{ fontSize: '14px', margin: 0, color: 'var(--muted)', lineHeight: '1.5' }}>
+                {tx(language, 'Connect with women on similar journeys, sharing vocational advice and encouragement.', 'समान यात्रामा रहेका साथीहरूसँग जोडिँदै सीप र हौसलाका कुराहरू साटासाट गर्नुहोस्।')}
+              </p>
+            </Card>
+            <Card style={{ padding: '1.25rem' }}>
+              <Icon name="verified_user" size={24} style={{ color: 'var(--marigold)', marginBottom: '8px' }} />
+              <h3 style={{ fontSize: '17px', margin: '0 0 6px 0' }}>{tx(language, 'Consent-Gated Chat', 'सहमतिमा आधारित कुराकानी')}</h3>
+              <p style={{ fontSize: '14px', margin: 0, color: 'var(--muted)', lineHeight: '1.5' }}>
+                {tx(language, 'Direct 1:1 text communication begins only after both members accept a conversation request.', 'दुवै जनाले अनुरोध स्वीकार गरेपछि मात्र सुरक्षित १:१ पाठ संवाद सुरु हुन्छ।')}
+              </p>
+            </Card>
+            <Card style={{ padding: '1.25rem' }}>
+              <Icon name="interests" size={24} style={{ color: 'var(--slate)', marginBottom: '8px' }} />
+              <h3 style={{ fontSize: '17px', margin: '0 0 6px 0' }}>{tx(language, 'Shared Skills & Learning', 'साझा सीप र सिकाइ')}</h3>
+              <p style={{ fontSize: '14px', margin: 0, color: 'var(--muted)', lineHeight: '1.5' }}>
+                {tx(language, 'Discover apprenticeships and local craft cooperatives together across districts.', 'जिल्ला अनुसारका प्रशिक्षार्थी तालिम र स्थानीय सहकारीहरूबारे जानकारी पाउनुहोस्।')}
+              </p>
+            </Card>
           </div>
         </div>
-      </footer>
+      </section>
 
-      <Modal
-        description={tx(
-          language,
-          'This hackathon prototype uses synthetic data only and does not process real donations or financial transactions.',
-          'यो ह्याकाथन प्रोटोटाइप नमुना डेटामा आधारित छ र वास्तविक आर्थिक कारोबार वा चन्दा संकलन गर्दैन।',
-        )}
-        onClose={() => setDonateOpen(false)}
-        open={donateOpen}
-        title={tx(language, 'Donation information (Demo placeholder)', 'सहयोग जानकारी (नमुना)')}
-      >
-        <div className="notice-inline notice-inline-info">
-          <Icon name="info" />
-          <span>
-            {tx(
-              language,
-              'In a future verified deployment, supporters would be directed to verified partner NGOs directly.',
-              'भविष्यको स्वीकृत संस्करणमा सहयोगीहरूलाई सीधै प्रमाणित सहयोगी संस्थासँग जोडिनेछ।',
-            )}
-          </span>
+      <section className="public-closing-band">
+        <div className="container public-closing-content">
+          <p>{tx(language, 'Practical support can make the next step easier.', 'व्यावहारिक सहयोगले अर्को कदम सहज बनाउन सक्छ।')}</p>
+          <Link className="button public-donate-button" to="/donate">{tx(language, 'Donate', 'सहयोग गर्नुहोस्')}</Link>
         </div>
-        <div className="modal-actions">
-          <Button onClick={() => setDonateOpen(false)}>{tx(language, 'Close', 'बन्द गर्नुहोस्')}</Button>
-        </div>
-      </Modal>
+      </section>
     </div>
   )
 }

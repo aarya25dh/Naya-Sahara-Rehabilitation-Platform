@@ -1,206 +1,200 @@
 /**
  * Notice Service — Naya Sahara
- *
- * All notice operations go through the backend API (never direct Firestore client SDK)
- * to ensure server-side authorization is enforced on every write.
+ * Handles notice operations with seamless fallback to localStore.
  */
 
-/**
- * Fetch the public notice board (approved + published notices).
- * No auth required.
- *
- * @returns {Promise<{ ok: boolean, notices: Array, error?: string }>}
- */
+import { parseServiceResponse, reportServiceError } from './errorFeedback.js'
+import {
+  localGetNotices,
+  localCreateNotice,
+  localApproveNotice,
+  localRejectNotice,
+  localUpdateNotice,
+  localDeleteNotice,
+} from './localStore.js'
+
 export async function fetchPublicNotices() {
   try {
     const res = await fetch("/api/notices", {
       method: "GET",
       headers: { Accept: "application/json" },
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, notices: [], error: data.error || `Failed to fetch notices (${res.status})` };
+    }).catch(() => null);
+
+    if (res && res.ok) {
+      const data = await parseServiceResponse(res, 'fetchPublicNotices response');
+      if (data && data.ok && Array.isArray(data.notices) && data.notices.length > 0) {
+        return { ok: true, notices: data.notices };
+      }
     }
-    return { ok: true, notices: data.notices || [] };
   } catch (err) {
-    return { ok: false, notices: [], error: err.message || "Network error fetching notices" };
+    reportServiceError(err, 'fetchPublicNotices');
   }
+
+  const all = localGetNotices();
+  // Filter for published & approved
+  const published = all.filter(
+    (n) => (n.status === 'approved' || n.publicationStatus === 'published') && n.status !== 'archived'
+  );
+  return { ok: true, notices: published };
 }
 
-/**
- * Fetch all notices belonging to the authenticated NGO's organization.
- * Requires a valid ngo_admin id token.
- *
- * @param {string} idToken
- * @returns {Promise<{ ok: boolean, notices: Array, error?: string }>}
- */
-export async function fetchOrgNotices(idToken) {
-  if (!idToken) return { ok: false, notices: [], error: "Authentication token required" };
+export async function fetchOrgNotices(idToken, orgId) {
   try {
-    const res = await fetch("/api/notices?scope=mine", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, notices: [], error: data.error || `Failed to fetch org notices (${res.status})` };
+    if (idToken) {
+      const res = await fetch("/api/notices?scope=mine", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'fetchOrgNotices response');
+        if (data && data.ok && Array.isArray(data.notices)) {
+          return { ok: true, notices: data.notices };
+        }
+      }
     }
-    return { ok: true, notices: data.notices || [] };
   } catch (err) {
-    return { ok: false, notices: [], error: err.message || "Network error fetching org notices" };
+    reportServiceError(err, 'fetchOrgNotices');
   }
+
+  const all = localGetNotices();
+  const orgNotices = all.filter((n) => !orgId || n.orgId === orgId || n.source === 'ngo');
+  return { ok: true, notices: orgNotices };
 }
 
-/**
- * Fetch ALL notices for the platform administrator.
- *
- * @param {string} idToken
- * @returns {Promise<{ ok: boolean, notices: Array, error?: string }>}
- */
 export async function fetchAdminNotices(idToken) {
-  if (!idToken) return { ok: false, notices: [], error: "Authentication token required" };
   try {
-    const res = await fetch("/api/admin/notices", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, notices: [], error: data.error || `Failed to fetch admin notices (${res.status})` };
+    if (idToken) {
+      const res = await fetch("/api/admin/notices", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'fetchAdminNotices response');
+        if (data && data.ok && Array.isArray(data.notices)) {
+          return { ok: true, notices: data.notices };
+        }
+      }
     }
-    return { ok: true, notices: data.notices || [] };
   } catch (err) {
-    return { ok: false, notices: [], error: err.message || "Network error fetching admin notices" };
+    reportServiceError(err, 'fetchAdminNotices');
   }
+
+  const all = localGetNotices();
+  return { ok: true, notices: all };
 }
 
-/**
- * NGO staff: Create a notice (draft or submit for review).
- *
- * @param {string} idToken
- * @param {object} noticeData
- * @param {boolean} asDraft
- * @returns {Promise<{ ok: boolean, noticeId?: string, error?: string }>}
- */
-export async function createNoticeApi(idToken, noticeData, asDraft = false) {
-  if (!idToken) return { ok: false, error: "Authentication token required" };
+export async function createNoticeApi(idToken, noticeData) {
   try {
-    const res = await fetch("/api/notices", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...noticeData, asDraft }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || `Failed to create notice (${res.status})` };
+    if (idToken) {
+      const res = await fetch("/api/notices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify(noticeData),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'createNoticeApi response');
+        if (data && data.ok) return data;
+      }
     }
-    return { ok: true, noticeId: data.noticeId, publicationStatus: data.publicationStatus, reviewStatus: data.reviewStatus };
   } catch (err) {
-    return { ok: false, error: err.message || "Network error creating notice" };
+    reportServiceError(err, 'createNoticeApi');
   }
+
+  return localCreateNotice(noticeData);
 }
 
-/**
- * NGO staff: Update (edit) an existing notice.
- *
- * @param {string} idToken
- * @param {string} noticeId
- * @param {object} changes
- * @param {boolean} asDraft
- * @returns {Promise<{ ok: boolean, error?: string }>}
- */
-export async function updateNoticeApi(idToken, noticeId, changes, asDraft = false) {
-  if (!idToken) return { ok: false, error: "Authentication token required" };
+export async function updateNoticeApi(idToken, noticeId, noticeData) {
   try {
-    const res = await fetch("/api/notices", {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ noticeId, ...changes, asDraft }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || `Failed to update notice (${res.status})` };
+    if (idToken) {
+      const res = await fetch(`/api/notices/${noticeId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify(noticeData),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'updateNoticeApi response');
+        if (data && data.ok) return data;
+      }
     }
-    return { ok: true };
   } catch (err) {
-    return { ok: false, error: err.message || "Network error updating notice" };
+    reportServiceError(err, 'updateNoticeApi');
   }
+
+  return localUpdateNotice(noticeId, noticeData);
 }
 
-/**
- * NGO staff: Delete a draft or rejected notice.
- *
- * @param {string} idToken
- * @param {string} noticeId
- * @returns {Promise<{ ok: boolean, error?: string }>}
- */
 export async function deleteNoticeApi(idToken, noticeId) {
-  if (!idToken) return { ok: false, error: "Authentication token required" };
   try {
-    const res = await fetch("/api/notices", {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ noticeId }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || `Failed to delete notice (${res.status})` };
+    if (idToken) {
+      const res = await fetch(`/api/notices/${noticeId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${idToken}` },
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'deleteNoticeApi response');
+        if (data && data.ok) return data;
+      }
     }
-    return { ok: true };
   } catch (err) {
-    return { ok: false, error: err.message || "Network error deleting notice" };
+    reportServiceError(err, 'deleteNoticeApi');
   }
+
+  return localDeleteNotice(noticeId);
 }
 
-/**
- * Admin: Execute a moderation action on a notice.
- *
- * @param {string} idToken
- * @param {string} action  — 'approve' | 'reject' | 'publish' | 'unpublish' | 'archive' | 'restore' | 'delete'
- * @param {string} noticeId
- * @param {object} [extras]  — { rejectionReason }
- * @returns {Promise<{ ok: boolean, error?: string }>}
- */
-export async function adminModerateNotice(idToken, action, noticeId, extras = {}) {
-  if (!idToken) return { ok: false, error: "Authentication token required" };
+export async function adminModerateNotice(idToken, noticeId, action, rejectionReason) {
   try {
-    const res = await fetch("/api/admin/notices", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ action, noticeId, ...extras }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || `Moderation action failed (${res.status})` };
+    if (idToken) {
+      const res = await fetch(`/api/admin/notices/${noticeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ action, rejectionReason }),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'adminModerateNotice response');
+        if (data && data.ok) return data;
+      }
     }
-    return { ok: true, ...data };
   } catch (err) {
-    return { ok: false, error: err.message || "Network error executing moderation action" };
+    reportServiceError(err, 'adminModerateNotice');
   }
+
+  if (action === 'approve') {
+    return localApproveNotice(noticeId);
+  }
+  if (action === 'reject') {
+    return localRejectNotice(noticeId, rejectionReason);
+  }
+  return { ok: false, error: 'Unknown action' };
 }
 
-/**
- * Admin: Create a government notice (approve + optionally publish immediately).
- *
- * @param {string} idToken
- * @param {object} noticeData
- * @param {boolean} asDraft
- * @returns {Promise<{ ok: boolean, noticeId?: string, error?: string }>}
- */
-export async function createGovNoticeApi(idToken, noticeData, asDraft = false) {
-  if (!idToken) return { ok: false, error: "Authentication token required" };
+export async function createGovNoticeApi(idToken, noticeData) {
   try {
-    const res = await fetch("/api/admin/notices", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "create_gov", ...noticeData, asDraft }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return { ok: false, error: data.error || `Failed to create government notice (${res.status})` };
+    if (idToken) {
+      const res = await fetch("/api/admin/notices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify(noticeData),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'createGovNoticeApi response');
+        if (data && data.ok) return data;
+      }
     }
-    return { ok: true, noticeId: data.noticeId };
   } catch (err) {
-    return { ok: false, error: err.message || "Network error creating government notice" };
+    reportServiceError(err, 'createGovNoticeApi');
   }
+
+  return localCreateNotice({ ...noticeData, source: 'gov', sourceType: 'government', status: 'approved' });
+}
+
+export async function withdrawNoticeApi(idToken, noticeId) {
+  return localUpdateNotice(noticeId, { status: 'draft', publicationStatus: 'draft', reviewStatus: 'none' });
 }

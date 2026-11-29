@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <rect width="400" height="500" fill="#3A7D44"/>
+  <rect x="0" y="275.0" width="400" height="225.0" fill="#6AAF73" opacity="0.25"/>
+  <!-- Silhouette -->
+  <ellipse cx="200" cy="175.0" rx="72.0" ry="72.0" fill="#6AAF73" opacity="0.6"/>
+  <path d="M88.0,360.0 Q200,260.0 312.0,360.0" stroke="#6AAF73" stroke-width="24.0" fill="#6AAF73" opacity="0.4"/>
+  <!-- Initials -->
+  <text x="200" y="190.0" font-family="Georgia,serif" font-size="48.0" fill="#FAF7F4" text-anchor="middle" dominant-baseline="middle" opacity="0.9">MA</text>
+  <!-- Label -->
+  <rect x="0" y="410.0" width="400" height="90.0" fill="#3A7D44" opacity="0.7"/>
+  <text x="200" y="457.5" font-family="Georgia,serif" font-size="22.0" fill="#FAF7F4" text-anchor="middle" dominant-baseline="middle">Maya Sharma</text>
+</svg>

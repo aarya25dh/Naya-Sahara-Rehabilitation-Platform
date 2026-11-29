@@ -1,46 +1,53 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AssetImage, Icon } from './ui.jsx'
+import Brand from './Brand.jsx'
 import { IMAGE_PATHS, IMAGE_PLACEHOLDERS } from '../config/images.js'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock.js'
+import { getStore } from '../services/localStore.js'
 import { tx } from '../i18n.js'
 
 const roleOptions = [
-  { value: 'org', en: 'Org Admin', ne: 'संस्था प्रशासक' },
+  { value: 'org', en: 'Verified NGO Partner', ne: 'प्रमाणित संस्था साझेदार' },
   { value: 'admin', en: 'Platform Admin', ne: 'प्लेटफर्म प्रशासक' },
   { value: 'member', en: 'Member', ne: 'सदस्य' },
-  { value: 'guest', en: 'Guest', ne: 'अतिथि' },
 ]
 
 const navByRole = {
   org: [
-    ['home', 'home', 'Home', 'गृहपृष्ठ'],
-    ['cases', 'key', 'Handover & Members', 'हस्तान्तरण र सदस्यहरू'],
-    ['team', 'groups', 'Caseworkers', 'केसकर्मी सूची'],
+    ['home', 'home', 'Dashboard', 'ड्यासबोर्ड'],
+    ['organizations', 'apartment', 'Organization Profile', 'संस्था प्रोफाइल'],
+    ['cases', 'key', 'Members & Cases', 'सदस्य तथा केसहरू'],
+    ['team', 'groups', 'Staff', 'कर्मचारी सूची'],
     ['notices', 'campaign', 'NGO Notices', 'संस्थागत सूचना'],
-    ['organizations', 'apartment', 'Organization profile', 'संस्था प्रोफाइल'],
     ['messages', 'forum', 'Messages', 'सन्देशहरू'],
+    ['settings', 'settings', 'Settings', 'सेटिङहरू'],
   ],
   admin: [
-    ['home', 'home', 'Home', 'गृहपृष्ठ'],
-    ['organizations', 'apartment', 'NGO approvals', 'संस्था स्वीकृति'],
-    ['notices', 'campaign', 'Public notices', 'सार्वजनिक सूचना'],
+    ['home', 'home', 'Dashboard', 'ड्यासबोर्ड'],
+    ['organizations', 'apartment', 'Organisations', 'संस्थाहरू'],
+    ['review', 'fact_check', 'Review Queue', 'समीक्षा सूची'],
+    ['notices', 'campaign', 'Notices', 'सार्वजनिक सूचना'],
+    ['members', 'people', 'Members', 'सदस्यहरू'],
+    ['activity', 'history', 'Activity Log', 'गतिविधि लग'],
+    ['settings', 'settings', 'Settings', 'सेटिङहरू'],
   ],
   member: [
-    ['home', 'home', 'My support', 'मेरो सहयोग'],
-    ['notices', 'campaign', 'Notices & Support', 'सूचना र सहयोग'],
-    ['organizations', 'apartment', 'Find NGOs', 'संस्थाहरू'],
-    ['community', 'diversity_3', 'Your Community', 'तपाईंको समुदाय'],
+    ['home', 'home', 'Dashboard', 'ड्यासबोर्ड'],
+    ['profile', 'account_circle', 'My Profile', 'मेरो प्रोफाइल'],
+    ['assistant', 'support_agent', 'Support Assistant', 'सहयोग सहायक'],
+    ['organizations', 'apartment', 'Organisations', 'संस्थाहरू'],
+    ['cases', 'folder_shared', 'My Support / Cases', 'मेरो सहयोग / केस'],
+    ['community', 'diversity_3', 'Community', 'तपाईंको समुदाय'],
     ['messages', 'forum', 'Messages', 'सन्देशहरू'],
-  ],
-  guest: [
-    ['home', 'home', 'Explore', 'अन्वेषण'],
-    ['notices', 'campaign', 'Public notices', 'सार्वजनिक सूचना'],
-    ['organizations', 'apartment', 'Verified NGOs', 'स्वीकृत संस्थाहरू'],
+    ['notices', 'campaign', 'Notices', 'सूचनाहरू'],
+    ['opportunities', 'work', 'Opportunities', 'अवसरहरू'],
+    ['privacy', 'shield', 'Privacy & Safety', 'गोपनीयता र सुरक्षा'],
   ],
 }
 
 function Navigation({ role, page, language, onNavigate, onClose }) {
   return (
-    <nav aria-label="Main navigation" className="sidebar-nav">
+    <nav aria-label={tx(language, 'Main navigation', 'मुख्य नेभिगेसन')} className="sidebar-nav">
       {navByRole[role].map(([id, icon, english, nepali]) => (
         <button
           aria-current={page === id ? 'page' : undefined}
@@ -71,37 +78,99 @@ export default function AppShell({
   onNavigate,
   onLanguageChange,
   onQuickExit,
-  onBackToLanding,
-  onOpenAuth,
   onSignOut,
   children,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const mobileMenuButtonRef = useRef(null)
+  const mobileNavRef = useRef(null)
+  const accountMenuRef = useRef(null)
+  useBodyScrollLock(mobileMenuOpen)
   const currentRole = roleOptions.find((option) => option.value === role)
-  const memberView = role === 'member'
-  const isGuest = role === 'guest'
+
+  const curUser = getStore?.()?.currentUser
+  const displayName = role === 'member'
+    ? (memberNickname || 'Member')
+    : role === 'admin'
+      ? (curUser?.name || 'Administrator')
+      : (curUser?.orgName || 'Asha Sathi Nepal')
+  const displayRole = role === 'org'
+    ? tx(language, 'Verified Partner NGO', 'प्रमाणित साझेदार संस्था')
+    : tx(language, currentRole?.en ?? 'Member', currentRole?.ne ?? 'सदस्य')
+  const settingsPage = role === 'member' ? 'profile' : role === 'org' ? 'settings' : 'settings'
+
+  useEffect(() => {
+    setMobileMenuOpen(false)
+    setAccountMenuOpen(false)
+  }, [page])
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined
+
+    const handleClickOutside = (event) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setAccountMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setAccountMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [accountMenuOpen])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined
+
+    const previousFocus = document.activeElement
+    const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const getFocusable = () => [...(mobileNavRef.current?.querySelectorAll(focusableSelector) || [])]
+    const animationFrame = window.requestAnimationFrame(() => getFocusable()[0]?.focus())
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = getFocusable()
+      if (!focusable.length) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.cancelAnimationFrame(animationFrame)
+      document.removeEventListener('keydown', handleKeyDown)
+      if (previousFocus instanceof HTMLElement && document.contains(previousFocus)) previousFocus.focus()
+    }
+  }, [mobileMenuOpen])
 
   return (
     <div className={`app-shell role-${role}`}>
-      <aside className="sidebar">
-        <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true">
-            <AssetImage
-              alt=""
-              className="brand-logo-img"
-              fallbackSrc={IMAGE_PATHS.branding.favicon}
-              src={IMAGE_PATHS.branding.logoMark}
-            />
-          </div>
-          <div>
-            <strong>{memberView ? tx(language, 'My Support', 'मेरो सहयोग') : 'Naya Sahara'}</strong>
-            <span>{memberView ? tx(language, 'Personal space', 'व्यक्तिगत क्षेत्र') : 'नयाँ सहारा'}</span>
-          </div>
-        </div>
+      <a className="skip-link" href="#main-content">{tx(language, 'Skip to content', 'मुख्य सामग्रीमा जानुहोस्')}</a>
+      <aside className="sidebar" aria-label={tx(language, 'Portal navigation', 'पोर्टल नेभिगेसन')}>
+        <Brand className="brand-lockup" />
 
-        <div className="workspace-label">
-          {tx(language, 'WORKSPACE', 'कार्यस्थल')}
-        </div>
         <Navigation
           language={language}
           onNavigate={onNavigate}
@@ -109,15 +178,60 @@ export default function AppShell({
           role={role}
         />
 
-        <div className="sidebar-bottom">
-          <div className="demo-note">
-            <Icon name="verified_user" size={18} />
-            <div>
-              <strong>{tx(language, 'Demo workspace', 'डेमो कार्यस्थल')}</strong>
-              <span>{tx(language, 'Synthetic data only', 'नमुना डेटा मात्र')}</span>
+        <div className="sidebar-bottom" ref={accountMenuRef} style={{ position: 'relative' }}>
+          {accountMenuOpen && (
+            <div
+              aria-label={tx(language, 'Account menu', 'खाता मेनु')}
+              className="sidebar-account-popover"
+              role="menu"
+            >
+              <div className="account-popover-header">
+                <strong>{displayName}</strong>
+                <span className="account-popover-role">{displayRole}</span>
+              </div>
+              <div className="account-popover-divider" />
+              {settingsPage && (
+                <button
+                  className="account-popover-item"
+                  onClick={() => {
+                    setAccountMenuOpen(false)
+                    onNavigate(settingsPage)
+                  }}
+                  role="menuitem"
+                  type="button"
+                >
+                  <Icon name={role === 'member' ? 'manage_accounts' : 'settings'} size={18} />
+                  <span>
+                    {role === 'member'
+                      ? tx(language, 'Profile & Privacy', 'प्रोफाइल र गोपनीयता')
+                      : role === 'org'
+                        ? tx(language, 'Organization Settings', 'संस्था सेटिङ्स')
+                        : tx(language, 'Platform Settings', 'प्रशासक सेटिङ्स')}
+                  </span>
+                </button>
+              )}
+              <button
+                className="account-popover-item account-popover-danger"
+                onClick={() => {
+                  setAccountMenuOpen(false)
+                  onSignOut?.()
+                }}
+                role="menuitem"
+                type="button"
+              >
+                <Icon name="logout" size={18} />
+                <span>{tx(language, 'Sign out', 'बाहिरिनुहोस्')}</span>
+              </button>
             </div>
-          </div>
-          <div className="sidebar-profile">
+          )}
+
+          <button
+            aria-expanded={accountMenuOpen}
+            aria-haspopup="menu"
+            className="sidebar-profile sidebar-profile-button"
+            onClick={() => setAccountMenuOpen((prev) => !prev)}
+            type="button"
+          >
             <div className="avatar avatar-small">
               {role === 'member' ? (
                 <AssetImage
@@ -126,22 +240,30 @@ export default function AppShell({
                   fallbackSrc={IMAGE_PLACEHOLDERS.avatar}
                   src={memberAvatarSrc}
                 />
-              ) : role === 'admin' ? 'A' : isGuest ? 'G' : 'N'}
+              ) : role === 'admin' ? 'A' : 'N'}
             </div>
             <div className="sidebar-profile-copy">
-              <strong>{role === 'member' ? memberNickname : role === 'admin' ? 'Platform team' : isGuest ? tx(language, 'Public visitor', 'अतिथि प्रयोगकर्ता') : 'Asha Sathi Nepal'}</strong>
-              <span>{tx(language, currentRole?.en ?? 'Guest', currentRole?.ne ?? 'अतिथि')}</span>
+              <strong>{displayName}</strong>
+              <span>{displayRole}</span>
             </div>
-            <Icon name="more_horiz" />
-          </div>
+            <Icon name={accountMenuOpen ? 'expand_less' : 'more_horiz'} />
+          </button>
         </div>
       </aside>
 
       {mobileMenuOpen && (
         <div className="mobile-nav-backdrop" onClick={() => setMobileMenuOpen(false)}>
-          <aside className="mobile-nav" onClick={(event) => event.stopPropagation()}>
+        <aside
+          aria-label={tx(language, 'Portal navigation', 'पोर्टल नेभिगेसन')}
+          aria-modal="true"
+          className="mobile-nav"
+          id="portal-mobile-navigation"
+          onClick={(event) => event.stopPropagation()}
+          ref={mobileNavRef}
+          role="dialog"
+        >
             <div className="mobile-nav-heading">
-              <strong>{memberView ? tx(language, 'My Support', 'मेरो सहयोग') : 'Naya Sahara'}</strong>
+              <Brand className="mobile-nav-brand" onClick={() => setMobileMenuOpen(false)} />
               <button
                 aria-label={tx(language, 'Close navigation', 'मेनु बन्द गर्नुहोस्')}
                 className="icon-button"
@@ -158,6 +280,36 @@ export default function AppShell({
               page={page}
               role={role}
             />
+            <div className="mobile-nav-footer" style={{ marginTop: 'auto', padding: '16px 0', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '4px 8px' }}>
+                <div className="avatar avatar-small">
+                  {role === 'member' ? (
+                    <AssetImage
+                      alt=""
+                      className="avatar-img"
+                      fallbackSrc={IMAGE_PLACEHOLDERS.avatar}
+                      src={memberAvatarSrc}
+                    />
+                  ) : role === 'admin' ? 'A' : 'N'}
+                </div>
+                <div className="sidebar-profile-copy">
+                  <strong>{displayName}</strong>
+                  <span>{displayRole}</span>
+                </div>
+              </div>
+              <button
+                className="button button-secondary"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  onSignOut?.()
+                }}
+                style={{ width: '100%', justifyContent: 'center', gap: '8px', fontSize: '13px' }}
+                type="button"
+              >
+                <Icon name="logout" size={16} />
+                <span>{tx(language, 'Sign out', 'बाहिरिनुहोस्')}</span>
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -166,15 +318,17 @@ export default function AppShell({
         <header className="topbar">
           <button
             aria-label={tx(language, 'Open navigation', 'मेनु खोल्नुहोस्')}
+            aria-controls="portal-mobile-navigation"
+            aria-expanded={mobileMenuOpen}
             className="icon-button mobile-menu-button"
             onClick={() => setMobileMenuOpen(true)}
+            ref={mobileMenuButtonRef}
             type="button"
           >
             <Icon name="menu" />
           </button>
           <div className="topbar-context">
-            <span className="topbar-kicker">{memberView ? tx(language, 'MY SUPPORT', 'मेरो सहयोग') : tx(language, 'NAYA SAHARA', 'नयाँ सहारा')}</span>
-            <span className="topbar-role">{tx(language, currentRole?.en ?? 'Guest', currentRole?.ne ?? 'अतिथि')}</span>
+            <span className="topbar-role">{tx(language, currentRole?.en ?? 'Member', currentRole?.ne ?? 'सदस्य')}</span>
           </div>
           <div className="topbar-actions">
             <span className={`network-pill ${isOnline ? '' : 'network-pill-offline'}`} role="status">
@@ -182,27 +336,7 @@ export default function AppShell({
               <span>{isOnline ? tx(language, 'Online', 'अनलाइन') : tx(language, 'Offline', 'अफलाइन')}</span>
             </span>
 
-            {isGuest ? (
-              <>
-                <button className="shell-action-btn" onClick={onBackToLanding} type="button">
-                  <Icon name="home" size={17} />
-                  <span>{tx(language, 'Landing', 'मुख्य पृष्ठ')}</span>
-                </button>
-                <button className="shell-action-btn" onClick={() => onOpenAuth?.('login')} type="button">
-                  <Icon name="login" size={17} />
-                  <span>{tx(language, 'Login', 'लगइन')}</span>
-                </button>
-                <button className="shell-action-btn shell-action-primary" onClick={() => onOpenAuth?.('register')} type="button">
-                  <span>{tx(language, 'Register', 'दर्ता')}</span>
-                </button>
-              </>
-            ) : (
-              <button className="shell-action-btn" onClick={onSignOut} type="button">
-                <Icon name="logout" size={17} />
-                <span>{tx(language, 'Sign out', 'बाहिरिनुहोस्')}</span>
-              </button>
-            )}
-            <div className="language-toggle" aria-label="Language">
+            <div className="language-toggle" aria-label={tx(language, 'Language', 'भाषा')}>
               <button
                 aria-pressed={language === 'ne'}
                 className={language === 'ne' ? 'language-active' : ''}
@@ -220,13 +354,7 @@ export default function AppShell({
                 EN
               </button>
             </div>
-            {role === 'member' && (
-              <button className="quick-exit" onClick={onQuickExit} type="button">
-                <Icon name="exit_to_app" size={18} />
-                <span>{tx(language, 'Quick exit', 'छिटो बाहिरिनुहोस्')}</span>
-              </button>
-            )}
-            <button className="avatar topbar-avatar" aria-label="Profile" type="button">
+            <div aria-hidden="true" className="avatar topbar-avatar">
               {role === 'member' ? (
                 <AssetImage
                   alt=""
@@ -234,16 +362,21 @@ export default function AppShell({
                   fallbackSrc={IMAGE_PLACEHOLDERS.avatar}
                   src={memberAvatarSrc}
                 />
-              ) : role === 'admin' ? 'A' : isGuest ? 'G' : 'N'}
-            </button>
+              ) : role === 'admin' ? 'A' : 'N'}
+            </div>
           </div>
         </header>
-        <main className="main-content">{children}</main>
-        <footer className="app-footer">
-          <span>{memberView ? tx(language, 'Personal support space', 'व्यक्तिगत सहयोग क्षेत्र') : tx(language, 'Naya Sahara · Hackathon demo', 'नयाँ सहारा · ह्याकाथन डेमो')}</span>
-          <span>{tx(language, 'No real member data', 'वास्तविक सदस्यको डेटा छैन')}</span>
-        </footer>
+        {!isOnline && (
+          <div className="offline-banner" role="status">
+            {tx(language, 'You are offline', 'तपाईं अफलाइन हुनुहुन्छ')}
+          </div>
+        )}
+        <main className="main-content" id="main-content" tabIndex="-1">{children}</main>
       </div>
+      <button className="quick-exit-floating" onClick={onQuickExit} type="button">
+        <Icon name="exit_to_app" size={19} />
+        <span>{tx(language, 'Quick exit', 'छिटो बाहिरिनुहोस्')}</span>
+      </button>
     </div>
   )
 }

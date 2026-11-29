@@ -140,7 +140,6 @@ export default function CommunityPage({
           'An opt-in pseudonymous directory for women in our community. No public walls, feeds, or group chats.',
           'हाम्रो समुदायका महिलाहरूका लागि इच्छानुसार सामेल हुने उपनाम निर्देशिका। कुनै सार्वजनिक वाल, फिड वा समूह च्याट हुँदैन।',
         )}
-        eyebrow={tx(language, 'YOUR COMMUNITY', 'तपाईंको समुदाय')}
         title={tx(language, 'Community Member Directory', 'समुदाय सदस्य निर्देशिका')}
       />
 
@@ -308,7 +307,6 @@ export default function CommunityPage({
         <aside className="community-aside">
           <Card className="community-guidelines">
             <div className="guidance-icon"><Icon name="diversity_3" size={25} /></div>
-            <p className="eyebrow">{tx(language, 'COMMUNITY PRINCIPLES', 'समुदायका सिद्धान्तहरू')}</p>
             <h2>{tx(language, 'A safe, pseudonymous circle', 'सुरक्षित, उपनाम-आधारित दायरा')}</h2>
             <ul>
               <li>{tx(language, 'Pseudonyms only: Real names and contact numbers are never shown.', 'उपनाम मात्र: वास्तविक नाम र सम्पर्क कहिल्यै देखाइँदैन।')}</li>

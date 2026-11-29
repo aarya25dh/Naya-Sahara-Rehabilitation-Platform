@@ -1,76 +1,226 @@
-# Image Assets Manifest (`IMAGE_ASSETS.md`)
+# IMAGE_ASSETS.md — Naya Sahara Image Asset Catalogue
 
-All local static visual assets live under `frontend/public/images/` and are centralized in `frontend/src/config/images.js`.
+All image assets used in the Naya Sahara frontend, including placeholders awaiting replacement with real photography.
 
-- **No Firebase Storage, Cloudinary, or external stock-image URLs** are used in the MVP.
-- **No empty `.jpg` files** are committed. Where a final `.jpg` asset is planned, the UI tries the intended final path (for example `/images/ngos/ngo1.jpg`) and automatically falls back via `AssetImage` (`frontend/src/components/ui.jsx`) to a neutral `.svg` placeholder until the final file is added.
-- Dropping a real image with the documented filename into the listed folder automatically activates it without editing component code.
-- **Privacy rule:** Never add photographs of real Members, case documents, or identifying personal data.
+**Last updated:** November 2026
+**Image resolution system:** `SlotImage` component tries `.jpg → .jpeg → .png → .webp → .svg` for each slot base path, then falls back to a toned SVG placeholder.
 
 ---
 
-## Asset Inventory
+## Directory Structure
 
-### 1. Branding (`frontend/public/images/branding/`)
+```
+frontend/public/images/
+├── about/            Hero, mission and approach images for the About page
+├── auth/             Side-panel images for login/register pages
+├── avatars/          Illustrated avatar options for woman members
+├── branding/         Logo, favicon and emblem assets
+├── caseworkers/      Caseworker portrait photographs
+├── contact/          Hero image for the Contact page
+├── donate/           Hero image for the Contribute/Donate page
+├── hero/             Landing page hero illustrations and photograph
+├── how-it-works/     Illustrations for the "How It Works" section
+├── icons/            UI icon assets
+├── illustrations/    Empty-state illustrations
+├── ngos/             Legacy NGO logo images (now superseded by /organizations/)
+├── notices/          Category images for notice cards and detail pages
+├── organizations/    Per-organisation cover and logo images
+├── placeholders/     Reusable toned SVG placeholder shapes
+├── privacy/          Privacy section image
+└── team/             Team member portrait images
+```
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `logo.svg` | Landing page navbar & footer | Full horizontal Naya Sahara lockup (sprout emblem + "Naya Sahara / नयाँ सहारा" wordmark) | `220×48` (`~4.5:1` SVG) | `"Naya Sahara"` | Informative | Usable SVG created |
-| `logo-mark.svg` | `AppShell.jsx` sidebar brand mark | Square discreet sprout emblem in plum `#633d68` & cream `#f3e7d8` | `64×64` (`1:1` SVG) | `""` (paired with visible brand text) | Decorative | Usable SVG created |
-| `favicon.svg` | Browser tab icon (`index.html`, `branding/`) | Discreet rounded square emblem matching `logo-mark.svg` | `64×64` (`1:1` SVG) | N/A (browser favicon) | Decorative | Usable SVG created (`frontend/public/favicon.svg` & `images/branding/favicon.svg`) |
+---
 
-### 2. Landing Page / Hero (`frontend/public/images/hero/`)
+## 1. Branding
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `hero-support.jpg` | Public Landing Page hero section | Warm, dignified illustration or licensed photograph showing supportive community hands/guidance in Nepal | `1200×780` (`~3:2`, landscape) | `"Women connecting with community support services in Nepal"` | Informative | Fallback active: `/images/hero/hero-support-placeholder.svg` |
-| `community-support.jpg` | Landing Page About / Community preview | Respectful non-identifying scene of women collaborating in a community center or workshop | `960×630` (`~3:2`, landscape) | `"Women participating in a supportive community session"` | Informative | Fallback active: `/images/hero/community-support-placeholder.svg` |
-| `women-empowerment.jpg` | Landing Page / Notices & Training preview | Vocational training, tailoring, or digital skills learning scene (non-identifying) | `960×630` (`~3:2`, landscape) | `"Skills training and employment readiness workshop"` | Informative | Fallback active: `/images/hero/women-empowerment-placeholder.svg` |
+| File | Path | Used in | Notes |
+|------|------|---------|-------|
+| `logo-placeholder.png` | `/images/branding/logo-placeholder.png` | `Brand.jsx`, all layouts | Active logo — replace with real logo PNG |
+| `logo-mark.svg` | `/images/branding/logo-mark.svg` | `Brand.jsx` (fallback) | Fallback if PNG unavailable |
+| `logo.svg` | `/images/branding/logo.svg` | Available for use | Alternative SVG logo |
+| `favicon.svg` | `/images/branding/favicon.svg` | Browser tab | Site favicon |
 
-### 3. NGO Logos (`frontend/public/images/ngos/`)
+---
 
-> **Rule:** For NGO logos, `alt` text must be the **organization's name** (never decorative or generic when shown as the org identifier).
+## 2. Team Portraits — About Page
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `ngo1.jpg` | `Organizations.jsx`, Landing/Find NGOs (`org-asha`) | Official logo or emblem for **Asha Sathi Nepal** | `256×256` (`1:1` square) | `"Asha Sathi Nepal"` | Informative | Fallback active: `/images/ngos/ngo-placeholder.svg` |
-| `ngo2.jpg` | `Organizations.jsx`, Landing/Find NGOs (`org-ujjwal`) | Official logo or emblem for **Ujjwal Support Centre** | `256×256` (`1:1` square) | `"Ujjwal Support Centre"` | Informative | Fallback active: `/images/ngos/ngo-placeholder.svg` |
-| `ngo3.jpg` | `Organizations.jsx`, Landing/Find NGOs (`org-samjhana`) | Official logo or emblem for **Samjhana Women’s Collective** | `256×256` (`1:1` square) | `"Samjhana Women’s Collective"` | Informative | Fallback active: `/images/ngos/ngo-placeholder.svg` |
-| `ngo-placeholder.svg` | Fallback for any NGO without a custom `.jpg` logo | Neutral minimal building emblem in `#f1eaf4` / `#75547c` | `96×96` (`1:1` SVG) | Organization's name when used as fallback | Informative | Usable SVG created |
+Each entry maps to an `IMAGE_SLOTS` entry. `SlotImage` resolves extensions automatically.
 
-### 4. Member Illustrated Avatars (`frontend/public/images/avatars/`)
+| Person | Slot | Base path | Placeholder file | Used in |
+|--------|------|-----------|-----------------|---------|
+| Sita Adhikari | `team.aarya` | `/images/team/member1` | `member1.svg` ✓ | `PublicPages.jsx` About page |
+| Pooja Kumari Bastola | `team.komal` | `/images/team/member2` | `member2.svg` ✓ | `PublicPages.jsx` About page |
+| Harihar Acharya | `team.samjhana` | `/images/team/member3` | `member3.svg` ✓ | `PublicPages.jsx` About page |
+| Reeta Pradhan | `team.member4` | `/images/team/member4` | `member4.svg` ✓ | `PublicPages.jsx` About page |
+| Sundar Prasad Kattel | `team.member5` | `/images/team/member5` | `member5.svg` ✓ | `PublicPages.jsx` About page |
 
-> **Privacy rule:** Women use **illustrated avatars only** (never real photos). When rendered next to a visible nickname, use `alt=""` so screen readers do not repeat redundant label noise; when rendered in an avatar picker button, use the descriptive label below.
+---
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `avatar1.svg` | `AppShell.jsx`, `Community.jsx`, Member Profile & Avatar Picker | Minimal botanical lotus bloom illustration on soft lavender | `96×96` (`1:1` SVG) | `""` next to nickname / `"Lotus bloom illustrated avatar"` in picker | Decorative (next to nickname) / Informative (in picker) | Usable SVG created |
-| `avatar2.svg` | `Community.jsx`, Member Profile & Avatar Picker | Minimal warm rising sun over horizon illustration | `96×96` (`1:1` SVG) | `""` next to nickname / `"Rising sun illustrated avatar"` in picker | Decorative (next to nickname) / Informative (in picker) | Usable SVG created |
-| `avatar3.svg` | `Community.jsx`, Member Profile & Avatar Picker | Minimal green hills and morning sky illustration | `96×96` (`1:1` SVG) | `""` next to nickname / `"Green hills illustrated avatar"` in picker | Decorative (next to nickname) / Informative (in picker) | Usable SVG created |
-| `avatar4.svg` | `Community.jsx`, Member Profile & Avatar Picker | Minimal mountain light illustration | `96×96` (`1:1` SVG) | `""` next to nickname / `"Starlight mountain illustrated avatar"` in picker | Decorative (next to nickname) / Informative (in picker) | Usable SVG created |
-| `avatar-placeholder.svg` | Fallback if an avatar asset fails to load | Neutral silhouette avatar in `#eee5ef` / `#75567e` | `96×96` (`1:1` SVG) | `""` | Decorative | Usable SVG created |
+## 3. Organisation Images
 
-### 5. Caseworker Portraits (`frontend/public/images/caseworkers/`)
+Each organisation is mapped to its active user-provided image (`org1-logo.jpeg` through `org8-logo.jpeg`), with companion aliases (`org<n>.jpeg`, `org<n>-cover.jpeg`, `org<n>.jpg`) for cross-component support.
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `caseworker1.jpg` | `Team.jsx` (NGO Caseworker directory) | Professional, non-real/synthetic portrait for Caseworker 1 | `256×256` (`1:1` square) | `"Caseworker A portrait"` (or worker's display name + `"portrait"`) | Informative | Fallback active: `/images/caseworkers/caseworker-placeholder.svg` |
-| `caseworker2.jpg` | `Team.jsx` (NGO Caseworker directory) | Professional, non-real/synthetic portrait for Caseworker 2 | `256×256` (`1:1` square) | `"Caseworker B portrait"` (or worker's display name + `"portrait"`) | Informative | Fallback active: `/images/caseworkers/caseworker-placeholder.svg` |
-| `caseworker-placeholder.svg` | Fallback for caseworker cards without `.jpg` portraits | Neutral staff portrait silhouette in `#f1eaf4` / `#74577e` | `96×96` (`1:1` SVG) | `"<Name> portrait"` | Informative | Usable SVG created |
+**Cover images** are resolved via `orgImage(id, 'cover')` in `SlotImage` on `Landing.jsx` and `PublicOrganizations.jsx`.  
+**Logo images** are referenced via `org.logoUrl` on `Organizations.jsx`, `Dashboard.jsx`, and `PublicPages.jsx`.
 
-### 6. Illustrations (`frontend/public/images/illustrations/`)
+| Organisation | Mapped ID | Relative file path | Format | Pages / Components | Status |
+|---|---|---|---|---|---|
+| Asha Sathi Nepal | `org-asha` | `frontend/public/images/organizations/org1-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile (`Landing.jsx`, `PublicOrganizations.jsx`, `Organizations.jsx`) | **Existing image** |
+| Samjhana Women's Collective | `org-samjhana` | `frontend/public/images/organizations/org2-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Chetana Mahila Kendra | `org-chetana` | `frontend/public/images/organizations/org3-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Prerana Rehabilitation Foundation | `org-prerana` | `frontend/public/images/organizations/org4-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Ujjwal Support Centre | `org-ujjwal` | `frontend/public/images/organizations/org5-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Shanti Sahara Nepal | `org-shanti` | `frontend/public/images/organizations/org6-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Didi Bahini Foundation | `org-didi` | `frontend/public/images/organizations/org7-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
+| Karnali Nari Vikas Manch | `org-karnali` | `frontend/public/images/organizations/org8-logo.jpeg` | JPEG | Landing cards, Org directory, Org profile | **Existing image** |
 
-| Filename | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|
-| `welcome-illustration.svg` | `Dashboard.jsx` (Member home welcome banner) | Gentle hills, sun, and sprout emblem in lavender/peach | `220×200` (`11:10` SVG) | `""` (`aria-hidden="true"`) | Decorative | Usable SVG created |
-| `empty-community.svg` | `Community.jsx` empty directory state | Soft two-person silhouette card showing calm community space | `240×180` (`4:3` SVG) | `""` (`aria-hidden="true"`) | Decorative | Usable SVG created |
-| `empty-notices.svg` | `Notices.jsx` empty state | Minimal document card illustration | `240×180` (`4:3` SVG) | `""` (`aria-hidden="true"`) | Decorative | Usable SVG created |
-| `no-results.svg` | Filtered empty state (`Opportunities.jsx` / `Notices.jsx` / search) | Minimal magnifying glass illustration | `240×180` (`4:3` SVG) | `""` (`aria-hidden="true"`) | Decorative | Usable SVG created |
+---
 
-### 7. Notices & Icons (`frontend/public/images/notices/`, `frontend/public/images/icons/`)
+## 4. Notice Images
 
-| Filename | Folder | Intended Page / Component | What It Should Depict | Suggested Dimensions / Ratio | Exact `alt` Text | Decorative / Informative | Current Placeholder / Status |
-|---|---|---|---|---|---|---|---|
-| `notice-placeholder.svg` | `images/notices/` | `Notices.jsx` optional notice header/thumbnail | Minimal warm announcement card graphic | `120×84` (`10:7` SVG) | `""` | Decorative | Usable SVG created |
-| `quick-exit.svg` | `images/icons/` | `AppShell.jsx` / safety quick-exit docs | Exit doorway vector icon | `24×24` (`1:1` SVG) | `""` (paired with `"Quick exit"` label) | Decorative | Usable SVG created |
-| `verified-badge.svg` | `images/icons/` | `Organizations.jsx` / NGO verified badge docs | Shield checkmark vector icon | `24×24` (`1:1` SVG) | `""` (paired with `"Verified"` text) | Decorative | Usable SVG created |
+Notice images map directly to the 10 user-provided notice images (`notice1.jpeg` through `notice10.jpeg`, including `notice4.png`).  
+Lookups are handled by `noticeImage(notice)` in `src/config/images.js`, ensuring consistency between listing cards and detail pages.
+
+| Notice ID | Title | Relative file path | Format | Pages / Components | Status |
+|---|---|---|---|---|---|
+| `notice-gov-1` | Vocational Training Stipend Support Scheme (2083) | `frontend/public/images/notices/notice1.jpeg` | JPEG | Landing cards, Notices directory, Notice detail (`Landing.jsx`, `PublicNotices.jsx`) | **Existing image** |
+| `notice-gov-2` | Free Legal Aid & Civil Documentation Clinic | `frontend/public/images/notices/notice2.jpeg` | JPEG | Landing cards, Notices directory, Notice detail | **Existing image** |
+| `notice-gov-3` | Emergency Reintegration Housing & Transitional Shelter Grant | `frontend/public/images/notices/notice3.jpeg` | JPEG | Landing cards, Notices directory, Notice detail | **Existing image** |
+| `notice-gov-4` | Micro-Enterprise Seed Capital & Tool Subsidy (2083) | `frontend/public/images/notices/notice4.png` | PNG | Landing cards, Notices directory, Notice detail | **Existing image** |
+| `notice-ngo-1` | Silai Sathi Four-Week Tailoring & Artisan Workshop | `frontend/public/images/notices/notice5.jpeg` | JPEG | Landing cards, Notices directory, Notice detail, Org detail (`PublicOrganizations.jsx`) | **Existing image** |
+| `notice-ngo-2` | Inclusive Workplace Orientation & Kitchen Apprentice Vacancy | `frontend/public/images/notices/notice6.jpeg` | JPEG | Landing cards, Notices directory, Notice detail, Org detail | **Existing image** |
+| `notice-ngo-3` | Safe Motherhood & Mental Health Peer Group Sessions | `frontend/public/images/notices/notice7.jpeg` | JPEG | Landing cards, Notices directory, Notice detail, Org detail | **Existing image** |
+| `notice-ngo-4` | Handloom Dhaka Weaving & Cooperative Market Fair | `frontend/public/images/notices/notice8.jpeg` | JPEG | Landing cards, Notices directory, Notice detail, Org detail | **Existing image** |
+| `notice-gov-review-1` | Winter Cold Wave Relief Blanket & Hygiene Kit Distribution Scheme | `frontend/public/images/notices/notice9.jpeg` | JPEG | Admin review queue, Notices directory, Notice detail | **Existing image** |
+| `notice-gov-review-2` | Community Vocational Cooperative Subsidy Grant (2083) | `frontend/public/images/notices/notice10.jpeg` | JPEG | Admin review queue, Notices directory, Notice detail | **Existing image** |
+
+---
+
+## 5. About Page Images
+
+| Slot | Base path | Ratio | Used in |
+|------|-----------|-------|---------|
+| `about.hero` | `/images/about/about-hero` | 21:9 | `PublicPages.jsx` About section |
+| `about.mission` | `/images/about/mission` | 4:3 | `PublicPages.jsx` About section |
+| `about.approach1` | `/images/about/approach-1` | 4:3 | `PublicPages.jsx` |
+| `about.approach2` | `/images/about/approach-2` | 4:3 | `PublicPages.jsx` |
+| `about.approach3` | `/images/about/approach-3` | 4:3 | `PublicPages.jsx` |
+
+Files `about-hero.webp`, `approach-1.jpg`, `approach-2.jpeg`, `approach-3.jpeg`, `mission.jpeg` already exist.
+
+---
+
+## 6. Landing Page & Home Images
+
+| Slot | Base path | Ratio | Used in |
+|------|-----------|-------|---------|
+| `home.hero` | `/images/hero/home-hero` | 16:9 | `Landing.jsx` hero section |
+| `home.privacy` | `/images/privacy/privacy-main` | 4:3 | `Landing.jsx` / `PublicPages.jsx` privacy section |
+
+`home-hero.jpg` exists. `privacy-main.png` exists.
+
+---
+
+## 7. How It Works Images
+
+| Slot | File | Ratio | Used in |
+|------|------|-------|---------|
+| `how.women` | `/images/how-it-works/women.svg` ✓ | 4:3 | `PublicPages.jsx` |
+| `how.ngo` | `/images/how-it-works/ngo.svg` ✓ | 4:3 | `PublicPages.jsx` |
+| `how.admin` | `/images/how-it-works/admin.svg` ✓ | 4:3 | `PublicPages.jsx` |
+
+---
+
+## 8. Auth Page Side Panels
+
+| Slot | Base path | Ratio | Used in |
+|------|-----------|-------|---------|
+| `auth.member` | `/images/auth/member` | 3:4 | `AuthLayout.jsx` member login/register |
+| `auth.ngo` | `/images/auth/ngo` | 3:4 | `AuthLayout.jsx` NGO login/register |
+| `auth.admin` | `/images/auth/admin` | 3:4 | `AuthLayout.jsx` admin login |
+
+SVG placeholders created.
+
+---
+
+## 9. Donate & Contact Heroes
+
+| Slot | Base path | Ratio | Used in |
+|------|-----------|-------|---------|
+| `donate.hero` | `/images/donate/donate-hero` | 16:9 | `PublicPages.jsx` Contribute page |
+| `contact.hero` | `/images/contact/contact-hero` | 16:9 | `PublicPages.jsx` Contact page |
+
+SVG placeholders created.
+
+---
+
+## 10. Caseworker Portraits
+
+Used in `Team.jsx` (NGO caseworker directory) via `worker.photoUrl`.
+
+| Slug | File | Used for |
+|------|------|---------|
+| `caseworker1` | `/images/caseworkers/caseworker1.jpeg` (also `.jpg`) | Maya Sharma (Asha Sathi Nepal) — verified portrait photo |
+| `caseworker2` | `/images/caseworkers/caseworker2.jpeg` (also `.jpg`) | Deepa Gurung (Samjhana Women's Collective) — verified portrait photo |
+| `caseworker-placeholder` | `/images/caseworkers/caseworker-placeholder.svg` | Generic fallback |
+
+---
+
+## 11. Member Avatars (Illustrated — not photographs)
+
+| ID | File | Label |
+|----|------|-------|
+| `avatar1` | `/images/avatars/avatar1.svg` | Lotus bloom |
+| `avatar2` | `/images/avatars/avatar2.svg` | Rising sun |
+| `avatar3` | `/images/avatars/avatar3.svg` | Green hills |
+| `avatar4` | `/images/avatars/avatar4.svg` | Mountain light |
+| _(fallback)_ | `/images/avatars/avatar-placeholder.svg` | Generic fallback |
+
+These are illustrated icons, not photographs. No replacement needed.
+
+---
+
+## 12. Illustrations (Empty States)
+
+| File | Used in |
+|------|---------|
+| `/images/illustrations/empty-community.svg` | Community empty state |
+| `/images/illustrations/empty-notices.svg` | Notices empty state |
+| `/images/illustrations/no-results.svg` | Search no-results |
+| `/images/illustrations/welcome-illustration.svg` | Member dashboard welcome card |
+
+Illustrations are purposefully non-photographic.
+
+---
+
+## 13. Placeholder Library
+
+Reusable toned SVG placeholders used as fallbacks by `SlotImage`:
+
+| File | Shape | Tone |
+|------|-------|------|
+| `landscape-plum.svg` | 16:9 wide | Aubergine/plum |
+| `landscape-marigold.svg` | 16:9 wide | Marigold |
+| `landscape-sage.svg` | 16:9 wide | Sage |
+| `landscape-slate.svg` | 16:9 wide | Slate |
+| `landscape.svg` | 16:9 wide | Neutral |
+| `standard-plum.svg` | 4:3 | Aubergine/plum |
+| `standard-marigold.svg` | 4:3 | Marigold |
+| `standard-sage.svg` | 4:3 | Sage |
+| `standard-slate.svg` | 4:3 | Slate |
+| `standard.svg` | 4:3 | Neutral |
+| `wide.svg` | 21:9 | Neutral |
+| `square.svg` | 1:1 | Neutral |
+| `portrait.svg` | 3:4 | Neutral |
+
+---
+
+## Replacement Instructions
+
+1. To replace a **team portrait**: create `frontend/public/images/team/<slug>.jpg` (or `.png`). Remove or keep the `.svg` placeholder — `SlotImage` tries `.jpg` first.
+2. To replace an **organisation cover**: create `frontend/public/images/organizations/org<1-8>-cover.jpg` (or `org<1-8>.jpg`).
+3. To replace an **organisation logo**: create `frontend/public/images/organizations/org<1-8>-logo.jpg` and update `logoUrl` in `localStore.js` if necessary.
+4. To replace a **notice image**: drop `notice<1-10>.jpeg` (or `.png`/`.jpg`) directly into `frontend/public/images/notices/`.
+5. To replace an **auth panel**: create `frontend/public/images/auth/<member|ngo|admin>.jpg`.
+6. To replace a **how-it-works image**: create `frontend/public/images/how-it-works/<women|ngo|admin>.jpg`.

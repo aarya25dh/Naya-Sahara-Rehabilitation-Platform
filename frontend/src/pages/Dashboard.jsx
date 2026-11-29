@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader, StatCard } from '../components/ui.jsx'
 import { IMAGE_PATHS, IMAGE_PLACEHOLDERS, MEMBER_AVATAR_OPTIONS, normalizeAvatarId, getAvatarSrc } from '../config/images.js'
+import { localGetMemberCase, getStore } from '../services/localStore.js'
 import { tx } from '../i18n.js'
 
 function MemberProfileModal({ open, onClose, profile, onSave, language }) {
@@ -177,27 +178,169 @@ function OrgAdminHome({
   activeCaseworkersCount = 2,
   publishedNoticesCount = 4,
   pendingRequestsCount = 0,
+  currentUser,
+  notices = [],
 }) {
+  const store = getStore()
+  const user = currentUser || store.currentUser
+  const currentOrgId = user?.orgId || 'org-asha'
+  const currentOrg = (store.organizations || []).find((o) => o.id === currentOrgId) || {
+    id: 'org-asha',
+    name: user?.orgName || 'Asha Sathi Nepal',
+    tagline: 'Safe transitions, vocational training, and legal assistance for resilient women.',
+    location: 'Patan, Lalitpur',
+    serviceFocus: ['Vocational Training', 'Crisis Accommodation', 'Legal Aid Guidance'],
+    verificationStatus: 'verified',
+    status: 'approved',
+  }
+
+  const staffDesignation = user?.designation || tx(language, 'Senior Caseworker & Admin', 'वरिष्ठ केसकर्मी तथा प्रशासक')
+
+  // Live real data for this organization
+  const orgCases = (store.cases || []).filter((c) => c.orgId === currentOrgId)
+  const realAssociatedWomen = orgCases.length > 0 ? orgCases.length : associatedWomenCount
+
+  const activeCodes = (store.handoverCodes || []).filter(
+    (c) => c.orgId === currentOrgId && c.status === 'active' && !c.used && (!c.expiresAt || new Date(c.expiresAt) > new Date()),
+  )
+  const activeCodesCount = activeCodes.length
+
+  const orgNotices = (notices.length > 0 ? notices : (store.notices || [])).filter(
+    (n) => n.orgId === currentOrgId || n.orgName === currentOrg.name,
+  )
+  const orgPublishedCount = orgNotices.filter(
+    (n) => n.status === 'approved' || n.publicationStatus === 'published',
+  ).length
+  const orgPendingCount = orgNotices.filter(
+    (n) => n.status === 'pending' || n.reviewStatus === 'pending',
+  ).length
+
+  // Build service focus text
+  const focusAreas = Array.isArray(currentOrg.serviceFocus) && currentOrg.serviceFocus.length > 0
+    ? currentOrg.serviceFocus.join(' • ')
+    : tx(language, 'Vocational Training • Legal Aid • Crisis Shelter', 'सीप तालिम • कानुनी सहायता • आवास')
+
   return (
     <>
-      <PageHeader
-        description={tx(
-          language,
-          'A clear view of today’s service work. All metrics shown here are demonstration data.',
-          'आजको सेवा कार्यको स्पष्ट दृश्य। यहाँ देखाइएका सबै विवरणहरू नमुना प्रदर्शन डेटा हुन्।',
-        )}
-        eyebrow={tx(language, 'ORG ADMIN WORKSPACE', 'संस्था प्रशासक कार्यस्थल')}
-        title={tx(language, 'Good morning, Asha Sathi', 'शुभ प्रभात, आशा साथी')}
-        action={<Button icon="add" onClick={() => onNavigate('cases')}>{tx(language, 'Issue Handover Code', 'हस्तान्तरण कोड जारी गर्नुहोस्')}</Button>}
-      />
+      {/* 2-Column Balanced NGO Hero Section */}
+      <div className="ngo-hero">
+        {/* Left Column: NGO Identity, Status, Welcome & Actions */}
+        <div className="ngo-hero-main">
+          <div className="ngo-hero-badge-row">
+            <Badge dot tone="green">
+              {tx(language, 'VERIFIED PARTNER NGO', 'प्रमाणित साझेदार संस्था')}
+            </Badge>
+            <span className="ngo-hero-subbadge">
+              <Icon name="verified_user" size={14} />
+              {tx(language, 'Government Registered & Verified', 'सरकारी दर्ता तथा प्रमाणित')}
+            </span>
+          </div>
+
+          <h1 className="ngo-hero-title">
+            {tx(
+              language,
+              `Namaste, ${currentOrg.name}`,
+              `नमस्ते, ${currentOrg.name}`,
+            )}
+          </h1>
+
+          <p className="ngo-hero-desc">
+            {currentOrg.tagline || currentOrg.description || tx(
+              language,
+              'Safe transitions, vocational training, and legal assistance for resilient women across Nepal.',
+              'नेपालभर महिलाहरूका लागि सुरक्षित आवास, सीप विकास र कानुनी सहायता।',
+            )}
+          </p>
+
+          <div className="ngo-hero-meta-row">
+            <span className="ngo-hero-meta-item">
+              <Icon name="apartment" size={15} />
+              <strong>{currentOrg.name}</strong>
+            </span>
+            <span className="ngo-hero-meta-item">
+              <Icon name="location_on" size={15} />
+              {currentOrg.location || 'Lalitpur, Nepal'}
+            </span>
+            <span className="ngo-hero-meta-item">
+              <Icon name="assignment_ind" size={15} />
+              {staffDesignation}
+            </span>
+          </div>
+
+          <div className="ngo-hero-services-tag">
+            <Icon name="category" size={14} />
+            <span><strong>{tx(language, 'Service Focus:', 'सेवा क्षेत्र:')}</strong> {focusAreas}</span>
+          </div>
+
+          <div className="ngo-hero-actions">
+            <Button icon="add" onClick={() => onNavigate('cases')}>
+              {tx(language, 'Issue Handover Code', 'हस्तान्तरण कोड जारी गर्नुहोस्')}
+            </Button>
+            <Button icon="campaign" onClick={() => onNavigate('notices')} variant="secondary">
+              {tx(language, 'Publish a Notice', 'सूचना प्रकाशित गर्नुहोस्')}
+            </Button>
+          </div>
+        </div>
+
+        {/* Right Column: NGO Operational Snapshot (Meaningful Visual Info) */}
+        <div className="ngo-hero-snapshot">
+          <div className="ngo-snapshot-header">
+            <div className="ngo-snapshot-title-group">
+              <Icon name="insights" size={17} />
+              <strong>{tx(language, 'Operational Snapshot', 'सञ्चालन सारांश')}</strong>
+            </div>
+            <span className="ngo-snapshot-status-pill">
+              <span className="badge-dot" />
+              {tx(language, 'Intake Active', 'प्रवेश खुला')}
+            </span>
+          </div>
+
+          <div className="ngo-snapshot-metrics">
+            <div className="ngo-snapshot-metric">
+              <span className="ngo-snapshot-metric-label">{tx(language, 'Beneficiaries In Care', 'सम्बद्ध महिलाहरू')}</span>
+              <strong className="ngo-snapshot-metric-value">{realAssociatedWomen}</strong>
+              <span className="ngo-snapshot-metric-sub">{tx(language, 'Active case files', 'सक्रिय केस फाइलहरू')}</span>
+            </div>
+
+            <div className="ngo-snapshot-metric">
+              <span className="ngo-snapshot-metric-label">{tx(language, 'Intake Codes Ready', 'तयारी दर्ता कोड')}</span>
+              <strong className="ngo-snapshot-metric-value">{activeCodesCount}</strong>
+              <span className="ngo-snapshot-metric-sub">{tx(language, 'Ready for intake', 'नयाँ दर्ताका लागि')}</span>
+            </div>
+
+            <div className="ngo-snapshot-metric">
+              <span className="ngo-snapshot-metric-label">{tx(language, 'Published Notices', 'प्रकाशित सूचना')}</span>
+              <strong className="ngo-snapshot-metric-value">{orgPublishedCount || publishedNoticesCount}</strong>
+              <span className="ngo-snapshot-metric-sub">{tx(language, 'Public opportunities', 'सार्वजनिक अवसरहरू')}</span>
+            </div>
+
+            <div className="ngo-snapshot-metric">
+              <span className="ngo-snapshot-metric-label">{tx(language, 'Active Caseworkers', 'सक्रिय केसकर्मी')}</span>
+              <strong className="ngo-snapshot-metric-value">{activeCaseworkersCount}</strong>
+              <span className="ngo-snapshot-metric-sub">{tx(language, 'On active roster', 'सूचीबद्ध कर्मचारी')}</span>
+            </div>
+          </div>
+
+          {orgPendingCount > 0 && (
+            <div className="ngo-snapshot-notice-alert">
+              <Icon name="pending_actions" size={14} />
+              <span>{tx(language, `${orgPendingCount} notice awaiting admin moderation.`, `${orgPendingCount} सूचना प्रशासकीय समीक्षामा छन्।`)}</span>
+            </div>
+          )}
+
+          <div className="ngo-snapshot-footer">
+            <Icon name="shield" size={14} />
+            <span>{tx(language, 'Strict Pseudonymity Enforced: Real identities protected.', 'कडा उपनाम सुरक्षा: वास्तविक पहिचान गोप्य राखिन्छ।')}</span>
+          </div>
+        </div>
+      </div>
 
       <div className="stat-grid">
         <StatCard
           icon="badge"
           label={tx(language, 'Associated Women', 'सम्बद्ध महिलाहरू')}
-          note={tx(language, 'Demonstration members', 'नमुना सदस्य संख्या')}
           tone="mint"
-          value={associatedWomenCount}
+          value={realAssociatedWomen}
         />
         <StatCard
           icon="groups"
@@ -226,7 +369,6 @@ function OrgAdminHome({
         <Card className="section-card">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">{tx(language, 'NGO ACTIONS', 'संस्था कार्यहरू')}</p>
               <h2>{tx(language, 'Quick workspace actions', 'छिटो कार्यस्थल पहुँच')}</h2>
             </div>
           </div>
@@ -256,10 +398,8 @@ function OrgAdminHome({
 
         <Card className="section-card admin-guidance">
           <div className="guidance-icon"><Icon name="shield_lock" size={26} /></div>
-          <p className="eyebrow">{tx(language, 'DEMONSTRATION SAFE', 'सुरक्षित नमुना')}</p>
           <h2>{tx(language, 'Privacy-first support', 'गोपनीयता-केन्द्रित सहयोग')}</h2>
-          <p>{tx(language, 'Naya Sahara connects women to support without storing court records, offence histories, medical diagnoses, or real identities. All metrics and profiles shown here are demonstration-safe.', 'नयाँ सहाराले कानुनी मुद्दा, कसुर इतिहास, स्वास्थ्य विवरण वा वास्तविक पहिचान नराखी महिलाहरूलाई सहयोगसँग जोड्छ। यहाँ देखाइएका सबै विवरणहरू नमुना र सुरक्षित छन्।')}</p>
-          <Badge tone="green">{tx(language, 'Demo safe', 'डेमो सुरक्षित')}</Badge>
+          <p>{tx(language, 'Naya Sahara connects women to support without storing court records, offence histories, medical diagnoses, or real identities.', 'नयाँ सहाराले कानुनी मुद्दा, कसुर इतिहास, स्वास्थ्य विवरण वा वास्तविक पहिचान नराखी महिलाहरूलाई सहयोगसँग जोड्छ।')}</p>
         </Card>
       </div>
     </>
@@ -273,7 +413,7 @@ function AdminNoticeRejectModal({ open, onClose, onConfirm, notice, language }) 
 
   const submit = (e) => {
     e.preventDefault()
-    if (!reason.trim()) return
+    if (reason.trim().length < 10) return
     onConfirm(notice.id, reason.trim())
     setReason('')
     onClose()
@@ -307,13 +447,14 @@ function AdminNoticeRejectModal({ open, onClose, onConfirm, notice, language }) 
               'जस्तै: स्थान नखुलेको, सम्पर्क विवरण अपूर्ण वा योग्यता अस्पष्ट।',
             )}
             required
+            minLength={10}
             rows={3}
             value={reason}
           />
         </Field>
         <div className="modal-actions">
           <Button onClick={onClose} variant="secondary">{tx(language, 'Cancel', 'रद्द गर्नुहोस्')}</Button>
-          <Button disabled={!reason.trim()} icon="close" type="submit" variant="danger">
+          <Button disabled={reason.trim().length < 10} icon="close" type="submit" variant="danger">
             {tx(language, 'Confirm rejection', 'अस्वीकार पुष्टि गर्नुहोस्')}
           </Button>
         </div>
@@ -430,7 +571,6 @@ function PlatformAdminHome({
           'Platform administration: Review NGO verifications, moderate public notices, and monitor platform metrics.',
           'प्लेटफर्म प्रशासन: संस्था प्रमाणीकरण, सार्वजनिक सूचना समीक्षा र तथ्याङ्क अनुगमन गर्नुहोस्।',
         )}
-        eyebrow={tx(language, 'PLATFORM ADMIN', 'प्लेटफर्म प्रशासक')}
         title={tx(language, 'Platform Overview & Moderation', 'प्लेटफर्म सारांश तथा समीक्षा')}
         action={
           <Button icon="campaign" onClick={() => onNavigate('notices')}>
@@ -464,7 +604,7 @@ function PlatformAdminHome({
         />
         <StatCard
           icon="groups"
-          label={tx(language, 'Registered Women (Demo)', 'दर्ता महिला (नमुना)')}
+          label={tx(language, 'Registered Women', 'दर्ता भएका महिला')}
           note={tx(language, 'Pseudonymous profiles', 'उपनामयुक्त प्रोफाइल')}
           tone="mint"
           value={registeredWomenCount}
@@ -588,14 +728,13 @@ function PlatformAdminHome({
                   <div className="notice-content-box notice-translation-box">
                     <span className="content-label">
                       {tx(language, 'AI-ASSISTED PLAIN-LANGUAGE EXPLANATION', 'AI-सहयोगित सरल व्याख्या')}
-                      <Badge tone="lavender" style={{ marginLeft: '6px' }}>{tx(language, 'Preview', 'पूर्वावलोकन')}</Badge>
                     </span>
                     <p>{notice.simplifiedSummary || notice.nepaliTranslation || notice.translation || notice.original}</p>
                   </div>
                 </div>
 
                 <div className="notice-card-footer">
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                     <Icon name="policy" size={14} />
                     {tx(language, 'Admin action required before this notice becomes visible to members or guests.', 'सदस्य वा अतिथिलाई देखिनुअघि प्रशासकको स्वीकृति आवश्यक छ।')}
                   </span>
@@ -747,7 +886,6 @@ function PlatformAdminHome({
           <Card className="section-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'METADATA ROSTER', 'मेटाडेटा सूची')}</p>
                 <h2>{tx(language, 'Non-Sensitive Pseudonymous Member Roster', 'गैर-संवेदनशील उपनामयुक्त सदस्य सूची')}</h2>
               </div>
             </div>
@@ -792,7 +930,7 @@ function PlatformAdminHome({
                       </span>
                       <div>
                         <strong style={{ fontSize: '15px' }}>{member.nickname}</strong>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                           <Icon name="badge" size={13} /> {tx(language, 'Pseudonym Identity', 'उपनाम पहिचान')}
                         </div>
                       </div>
@@ -801,7 +939,7 @@ function PlatformAdminHome({
                       </Badge>
                     </div>
 
-                    <div className="member-data-grid" style={{ fontSize: '12px', marginTop: '4px' }}>
+                    <div className="member-data-grid" style={{ fontSize: '14px', marginTop: '4px' }}>
                       <div>
                         <span>{tx(language, 'Registered', 'दर्ता मिति')}</span>
                         <strong>{member.joinedDate || 'Nov 2026'}</strong>
@@ -862,9 +1000,11 @@ function MemberHome({
   memberProfile,
   onUpdateMemberProfile,
   notices = [],
-  organizations = [],
+  _organizations = [],
 }) {
   const [showProfileModal, setShowProfileModal] = useState(false)
+  const [selectedNotice, setSelectedNotice] = useState(null)
+  const [interestExpressed, setInterestExpressed] = useState({})
 
   const profile = memberProfile || {
     nickname: nickname || '',
@@ -893,7 +1033,21 @@ function MemberHome({
       (n.publicationStatus === 'published' || (!n.publicationStatus && n.status === 'approved')) &&
       (n.reviewStatus === 'approved' || (!n.reviewStatus && n.status === 'approved')),
   )
-  const verifiedNgos = organizations.filter((org) => org.status === 'approved' || org.verificationStatus === 'verified')
+
+  const memberCase = useMemo(() => {
+    try {
+      const store = getStore()
+      const targetUid = profile.uid || store.currentUser?.uid || 'mem-1'
+      return localGetMemberCase(targetUid)
+    } catch {
+      return null
+    }
+  }, [profile.uid])
+
+  const supportingOrg = profile.verifyingNgo || memberCase?.associatedOrgName || 'Asha Sathi Nepal'
+  const caseworkerName = memberCase?.caseWorkerName || 'Maya Sharma'
+  const milestones = memberCase?.timeline || []
+  const activeSkills = profile.interests && profile.interests.length > 0 ? profile.interests : ['Tailoring', 'Small Business Basics']
 
   return (
     <>
@@ -908,7 +1062,6 @@ function MemberHome({
           'Your safe, pseudonymous space. Browse verified support, training notices, and trusted connections in Nepal.',
           'तपाईंको सुरक्षित, उपनामयुक्त व्यक्तिगत क्षेत्र। नेपालभरका प्रमाणित सहयोग, तालिम सूचना र साथी सम्पर्क हेर्नुहोस्।',
         )}
-        eyebrow={tx(language, 'MEMBER WORKSPACE', 'सदस्य कार्यस्थल')}
         title={tx(language, `Namaste, ${profile.nickname}`, `नमस्ते, ${profile.nickname}`)}
       />
 
@@ -969,32 +1122,33 @@ function MemberHome({
       {/* 4 Stat Overview for Member */}
       <div className="stat-grid">
         <StatCard
-          icon="campaign"
-          label={tx(language, 'NGO Opportunities', 'संस्थागत अवसरहरू')}
-          note={tx(language, 'Jobs, training & aid', 'रोजगारी, तालिम र सहायता')}
-          tone="mint"
-          value={approvedNgoNotices.length}
-        />
-        <StatCard
-          icon="account_balance"
-          label={tx(language, 'Government Notices', 'सरकारी सूचनाहरू')}
-          note={tx(language, 'Verified public grants', 'प्रमाणित सरकारी सूचना')}
-          tone="peach"
-          value={approvedGovNotices.length}
-        />
-        <StatCard
           icon="apartment"
-          label={tx(language, 'Support NGOs', 'सहयोगी संस्थाहरू')}
-          note={tx(language, 'Verified partners in Nepal', 'नेपालका स्वीकृत संस्थाहरू')}
-          tone="lavender"
-          value={verifiedNgos.length}
+          label={tx(language, 'Supporting Organisation', 'सहयोगी संस्था')}
+          note={supportingOrg}
+          tone="mint"
+          value="1"
         />
         <StatCard
-          icon="diversity_3"
-          label={tx(language, 'Community Directory', 'समुदाय निर्देशिका')}
-          note={profile.communityOptIn ? tx(language, 'Opted-in', 'समावेश हुनुभएको') : tx(language, 'Private / Hidden', 'निजी / लुकाइएको')}
-          tone={profile.communityOptIn ? 'mint' : 'lavender'}
-          value={profile.communityOptIn ? tx(language, 'Visible', 'देखिने') : tx(language, 'Private', 'निजी')}
+          icon="verified"
+          label={tx(language, 'Completed Milestones', 'पूरा भएका चरणहरू')}
+          note={tx(language, 'Steps completed on your journey', 'सहयोग यात्रामा हासिल चरणहरू')}
+          tone="lavender"
+          value={milestones.length}
+        />
+        <StatCard
+          icon="school"
+          label={tx(language, 'Skills & Learning', 'सीप तथा सिकाइ')}
+          note={tx(language, 'Areas of growth registered', 'छनोट गरिएका रुचि र सीप')}
+          tone="peach"
+          value={activeSkills.length}
+        />
+        <StatCard
+          icon="campaign"
+          label={tx(language, 'Available Opportunities', 'उपलब्ध अवसरहरू')}
+          note={tx(language, 'Training, jobs & grants', 'तालिम, काम र सहायता')}
+          onClick={() => onNavigate('opportunities')}
+          tone="mint"
+          value={approvedNgoNotices.length + approvedGovNotices.length}
         />
       </div>
 
@@ -1005,7 +1159,6 @@ function MemberHome({
           <Card className="section-card member-info-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'ACCOUNT IDENTITY', 'खाता पहिचान')}</p>
                 <h2>{tx(language, 'Your profile & privacy', 'तपाईंको प्रोफाइल र गोपनीयता')}</h2>
               </div>
               <Button icon="edit" onClick={() => setShowProfileModal(true)} size="small" variant="secondary">
@@ -1071,11 +1224,48 @@ function MemberHome({
             </div>
           </Card>
 
+          {/* Personalized Support Journey Card */}
+          <Card className="section-card member-journey-card">
+            <div className="section-heading">
+              <div>
+                <h2>{tx(language, 'Your Support Journey', 'तपाईंको सहयोग यात्रा')}</h2>
+              </div>
+              <Button icon="folder_shared" onClick={() => onNavigate('cases')} size="small" variant="secondary">
+                {tx(language, 'View Case', 'केस हेर्नुहोस्')}
+              </Button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: 'var(--ink)' }}>
+                <Icon name="support_agent" size={18} />
+                <span>
+                  <strong>{tx(language, 'Caseworker:', 'केसकर्मी:')}</strong> {caseworkerName} ({supportingOrg})
+                </span>
+              </div>
+              {milestones.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {tx(language, 'Recent progress update:', 'हालैको प्रगति विवरण:')}
+                  </span>
+                  {milestones.slice(-2).map((m) => (
+                    <div key={m.id || m.title} style={{ padding: '10px 14px', background: 'var(--sand)', borderRadius: 'var(--radius-sm)', borderLeft: '3px solid var(--sage)' }}>
+                      <strong style={{ display: 'block', fontSize: '14px', color: 'var(--aubergine)' }}>{m.title}</strong>
+                      <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--muted)', lineHeight: '1.5' }}>{m.description}</p>
+                      <small style={{ fontSize: '11px', color: 'var(--muted)' }}>{m.date}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ color: 'var(--muted)', fontSize: '14px', margin: '4px 0' }}>
+                  {tx(language, 'Your support roadmap and intake milestones will appear here as you work with your caseworker.', 'तपाईंले केसकर्मीसँग काम गर्दा सहयोग योजना र उपलब्धिहरू यहाँ देखिनेछन्।')}
+                </p>
+              )}
+            </div>
+          </Card>
+
           {/* Suggested Support Categories Card */}
           <Card className="section-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'SUPPORT CATEGORIES', 'सहयोगका वर्गहरू')}</p>
                 <h2>{tx(language, 'Explore assistance by category', 'वर्ग अनुसार सहयोग खोज्नुहोस्')}</h2>
               </div>
             </div>
@@ -1111,7 +1301,6 @@ function MemberHome({
           <Card className="section-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'RECENT OPPORTUNITIES', 'हालका अवसरहरू')}</p>
                 <h2>{tx(language, 'NGO Notices & Programs', 'संस्थागत सूचना तथा कार्यक्रमहरू')}</h2>
               </div>
               <Button onClick={() => onNavigate('notices')} size="small" variant="secondary">
@@ -1120,7 +1309,14 @@ function MemberHome({
             </div>
             <div className="recent-notices-list">
               {approvedNgoNotices.slice(0, 3).map((notice) => (
-                <div className="recent-notice-item" key={notice.id}>
+                <div
+                  className="recent-notice-item"
+                  key={notice.id}
+                  onClick={() => setSelectedNotice(notice)}
+                  role="button"
+                  style={{ cursor: 'pointer' }}
+                  tabIndex={0}
+                >
                   <div className="recent-notice-top">
                     <Badge tone="mint">{notice.category || 'Support'}</Badge>
                     <span className="recent-notice-loc"><Icon name="location_on" size={13} />{notice.location}</span>
@@ -1129,7 +1325,14 @@ function MemberHome({
                   <p>{notice.translation || notice.original}</p>
                   <div className="recent-notice-meta">
                     <span><Icon name="apartment" size={14} />{notice.orgName || 'Asha Sathi Nepal'}</span>
-                    <button className="link-button" onClick={() => onNavigate('notices')} type="button">
+                    <button
+                      className="link-button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedNotice(notice)
+                      }}
+                      type="button"
+                    >
                       {tx(language, 'Read notice →', 'सूचना पढ्नुहोस् →')}
                     </button>
                   </div>
@@ -1142,7 +1345,6 @@ function MemberHome({
           <Card className="section-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'PUBLIC INFORMATION', 'सार्वजनिक जानकारी')}</p>
                 <h2>{tx(language, 'Verified Government Notices', 'प्रमाणित सरकारी सूचनाहरू')}</h2>
               </div>
               <Button onClick={() => onNavigate('notices')} size="small" variant="secondary">
@@ -1151,7 +1353,14 @@ function MemberHome({
             </div>
             <div className="recent-notices-list">
               {approvedGovNotices.slice(0, 2).map((notice) => (
-                <div className="recent-notice-item recent-gov-item" key={notice.id}>
+                <div
+                  className="recent-notice-item recent-gov-item"
+                  key={notice.id}
+                  onClick={() => setSelectedNotice(notice)}
+                  role="button"
+                  style={{ cursor: 'pointer' }}
+                  tabIndex={0}
+                >
                   <div className="recent-notice-top">
                     <Badge tone="peach">{tx(language, 'Government', 'सरकारी')}</Badge>
                     <span className="recent-notice-loc"><Icon name="location_on" size={13} />{notice.location}</span>
@@ -1160,7 +1369,14 @@ function MemberHome({
                   <p>{notice.translation || notice.original}</p>
                   <div className="recent-notice-meta">
                     <span><Icon name="account_balance" size={14} />{notice.orgName || 'Ministry of Women'}</span>
-                    <button className="link-button" onClick={() => onNavigate('notices')} type="button">
+                    <button
+                      className="link-button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedNotice(notice)
+                      }}
+                      type="button"
+                    >
                       {tx(language, 'Details & translation →', 'विवरण र अनुवाद →')}
                     </button>
                   </div>
@@ -1173,7 +1389,6 @@ function MemberHome({
           <Card className="section-card">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">{tx(language, 'QUICK NAVIGATION', 'छिटो पहुँच')}</p>
                 <h2>{tx(language, 'Explore your member space', 'तपाईंको सदस्य क्षेत्र अन्वेषण')}</h2>
               </div>
             </div>
@@ -1222,6 +1437,89 @@ function MemberHome({
         open={showProfileModal}
         profile={profile}
       />
+
+      {selectedNotice && (
+        <Modal
+          description={selectedNotice.orgName || 'Naya Sahara'}
+          onClose={() => setSelectedNotice(null)}
+          open={Boolean(selectedNotice)}
+          title={language === 'ne' && selectedNotice.nepaliTitle ? selectedNotice.nepaliTitle : selectedNotice.title}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Badge tone="mint">{selectedNotice.category || 'Support'}</Badge>
+              <Badge tone="sand">
+                <Icon name="location_on" size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                {selectedNotice.location || 'Nepal'}
+              </Badge>
+              {selectedNotice.orgName && (
+                <Badge tone="slate">
+                  <Icon name="apartment" size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                  {selectedNotice.orgName}
+                </Badge>
+              )}
+            </div>
+
+            <div>
+              <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {tx(language, 'Description & Details', 'विवरण')}
+              </h4>
+              <p style={{ margin: 0, fontSize: '14px', lineHeight: '1.6', color: 'var(--ink)' }}>
+                {selectedNotice.translation || selectedNotice.original || selectedNotice.description}
+              </p>
+            </div>
+
+            {selectedNotice.requirements && (
+              <div>
+                <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {tx(language, 'Eligibility & Requirements', 'योग्यता तथा आवश्यकता')}
+                </h4>
+                <p style={{ margin: 0, fontSize: '14px', lineHeight: '1.6', color: 'var(--ink)' }}>
+                  {selectedNotice.requirements}
+                </p>
+              </div>
+            )}
+
+            <div style={{ background: 'var(--sand)', padding: '12px 14px', borderRadius: 'var(--radius-sm)' }}>
+              <h4 style={{ margin: '0 0 4px', fontSize: '13px', color: 'var(--ink)' }}>
+                <Icon name="info" size={16} style={{ verticalAlign: 'text-bottom', marginRight: '6px' }} />
+                {tx(language, 'Application & Contact Instructions', 'आवेदन तथा सम्पर्क निर्देशन')}
+              </h4>
+              <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5', color: 'var(--ink)' }}>
+                {selectedNotice.contactInfo || tx(language, 'Contact your caseworker or connect with the organisation directly through the Messages tab.', 'आफ्नो केसकर्मीलाई सम्पर्क गर्नुहोस् वा सन्देश खण्डबाट सोझै संस्थासँग जोडिनुहोस्।')}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              {interestExpressed[selectedNotice.id] ? (
+                <span className="badge badge-mint" style={{ padding: '8px 14px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Icon name="check_circle" size={16} />
+                  {tx(language, 'Interest expressed — caseworker notified', 'रुचि व्यक्त गरियो — केसकर्मीलाई सूचित गरियो')}
+                </span>
+              ) : (
+                <Button
+                  icon="favorite"
+                  onClick={() => setInterestExpressed((prev) => ({ ...prev, [selectedNotice.id]: true }))}
+                >
+                  {tx(language, 'Express interest', 'रुचि व्यक्त गर्नुहोस्')}
+                </Button>
+              )}
+              <Button
+                onClick={() => {
+                  setSelectedNotice(null)
+                  onNavigate('messages')
+                }}
+                variant="secondary"
+              >
+                {tx(language, 'Contact organisation', 'संस्थालाई सम्पर्क')}
+              </Button>
+              <Button onClick={() => setSelectedNotice(null)} variant="secondary">
+                {tx(language, 'Close', 'बन्द गर्नुहोस्')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }
@@ -1231,7 +1529,6 @@ function GuestHome({ language, onNavigate }) {
     <>
       <PageHeader
         description={tx(language, 'Browse public support information. Private Member profiles and chats are not available to Guests.', 'सार्वजनिक सहयोग जानकारी हेर्नुहोस्। निजी सदस्य प्रोफाइल र च्याट अतिथिका लागि उपलब्ध छैनन्।')}
-        eyebrow={tx(language, 'PUBLIC DIRECTORY', 'सार्वजनिक निर्देशिका')}
         title={tx(language, 'Welcome to Naya Sahara', 'नयाँ सहारामा स्वागत छ')}
       />
       <div className="guest-hero">

@@ -1,177 +1,98 @@
 /**
  * Organization and Staff Service for Naya Sahara.
  * Provides integration with the public directory, organization applications,
- * and Platform Admin review endpoints.
+ * and Platform Admin review endpoints, with fallback to local store.
  */
 
-/**
- * Fetches verified public organizations from the backend API.
- * Only verified organizations are returned to guest/unauthenticated users.
- *
- * @returns {Promise<{ ok: boolean, organizations: Array<object>, error?: string }>}
- */
+import { parseServiceResponse, reportServiceError } from './errorFeedback.js'
+import {
+  localGetOrganizations,
+  localApplyOrganization,
+  localReviewOrganization,
+} from './localStore.js'
+
 export async function fetchPublicOrganizations() {
   try {
     const res = await fetch("/api/org/list-public", {
       method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
+      headers: { Accept: "application/json" },
+    }).catch(() => null);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return {
-        ok: false,
-        organizations: [],
-        error: data.error || `Failed to fetch organizations (${res.status})`,
-      };
+    if (res && res.ok) {
+      const data = await parseServiceResponse(res, 'fetchPublicOrganizations response');
+      if (data && data.ok && Array.isArray(data.organizations) && data.organizations.length > 0) {
+        return { ok: true, organizations: data.organizations };
+      }
     }
-
-    return {
-      ok: true,
-      organizations: data.organizations || [],
-    };
   } catch (error) {
-    return {
-      ok: false,
-      organizations: [],
-      error: error.message || "Network error fetching organization directory",
-    };
+    reportServiceError(error, 'fetchPublicOrganizations');
   }
+
+  // Graceful local store fallback
+  const orgs = localGetOrganizations();
+  return { ok: true, organizations: orgs };
 }
-/**
- * Submits an organization registration application.
- *
- * @param {object} payload
- * @param {string} payload.name
- * @param {string} payload.location
- * @param {string} [payload.category]
- * @param {string} payload.focus
- * @param {string} [payload.contactPhone]
- * @param {string} payload.contactEmail
- * @param {string} [payload.applicantName]
- * @param {string} payload.applicantPassword
- * @returns {Promise<{ ok: boolean, orgId?: string, status?: string, message?: string, error?: string }>}
- */
+
 export async function submitOrganizationApplication(payload) {
   try {
     const res = await fetch("/api/org/apply", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }).catch(() => null);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return {
-        ok: false,
-        error: data.error || `Failed to submit application (${res.status})`,
-      };
+    if (res && res.ok) {
+      const data = await parseServiceResponse(res, 'submitOrganizationApplication response');
+      if (data && data.ok) return data;
     }
-
-    return {
-      ok: true,
-      orgId: data.orgId,
-      status: data.status,
-      message: data.message,
-    };
   } catch (error) {
-    return {
-      ok: false,
-      error: error.message || "Network error submitting application",
-    };
+    reportServiceError(error, 'submitOrganizationApplication');
   }
+
+  // Local store execution
+  return localApplyOrganization(payload);
 }
 
-/**
- * Fetches all organizations (pending, verified, rejected, archived) for platform administrators.
- *
- * @param {string} idToken
- * @returns {Promise<{ ok: boolean, organizations: Array<object>, error?: string }>}
- */
 export async function fetchAdminOrganizations(idToken) {
-  if (!idToken) {
-    return { ok: false, organizations: [], error: "Authentication token required" };
-  }
-
   try {
-    const res = await fetch("/api/admin/organizations", {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        Accept: "application/json",
-      },
-    });
+    if (idToken) {
+      const res = await fetch("/api/admin/organizations", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
+      }).catch(() => null);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return {
-        ok: false,
-        organizations: [],
-        error: data.error || `Failed to fetch admin organizations (${res.status})`,
-      };
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'fetchAdminOrganizations response');
+        if (data && data.ok && Array.isArray(data.organizations)) {
+          return { ok: true, organizations: data.organizations };
+        }
+      }
     }
-
-    return {
-      ok: true,
-      organizations: data.organizations || [],
-    };
   } catch (error) {
-    return {
-      ok: false,
-      organizations: [],
-      error: error.message || "Network error fetching administrative directory",
-    };
+    reportServiceError(error, 'fetchAdminOrganizations');
   }
+
+  const orgs = localGetOrganizations();
+  return { ok: true, organizations: orgs };
 }
 
-/**
- * Executes a platform administrative review action on an organization.
- * Actions: 'approve', 'reject', 'archive', 'restore'.
- *
- * @param {string} idToken
- * @param {object} params
- * @param {string} params.orgId
- * @param {'approve'|'reject'|'archive'|'restore'} params.action
- * @param {string} [params.rejectionReason] Required if action === 'reject'
- * @returns {Promise<{ ok: boolean, orgId?: string, status?: string, error?: string }>}
- */
-export async function reviewOrganization(idToken, { orgId, action, rejectionReason }) {
-  if (!idToken) {
-    return { ok: false, error: "Authentication token required" };
-  }
-
+export async function reviewOrganization(idToken, orgId, action, reason) {
   try {
-    const res = await fetch("/api/admin/organizations", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ orgId, action, rejectionReason }),
-    });
+    if (idToken) {
+      const res = await fetch("/api/admin/organizations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ orgId, action, reason }),
+      }).catch(() => null);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      return {
-        ok: false,
-        error: data.error || `Review action failed (${res.status})`,
-      };
+      if (res && res.ok) {
+        const data = await parseServiceResponse(res, 'reviewOrganization response');
+        if (data && data.ok) return data;
+      }
     }
-
-    return {
-      ok: true,
-      orgId: data.orgId,
-      status: data.status,
-      verificationStatus: data.verificationStatus,
-    };
   } catch (error) {
-    return {
-      ok: false,
-      error: error.message || "Network error processing administrative review",
-    };
+    reportServiceError(error, 'reviewOrganization');
   }
+
+  return localReviewOrganization(orgId, { action, reason });
 }

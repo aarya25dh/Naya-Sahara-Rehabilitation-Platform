@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AssetImage, Badge, Button, Card, Field, Icon, Modal, PageHeader } from '../components/ui.jsx'
 import { IMAGE_PATHS } from '../config/images.js'
 import { tx } from '../i18n.js'
@@ -13,9 +13,12 @@ const NGO_CATEGORIES = [
   'Rehabilitation',
 ]
 
+const GOVERNMENT_CATEGORIES = ['General', 'Policy', 'Health', 'Legal', 'Financial', 'Employment']
+
 const ADMIN_STATUS_FILTERS = [
   'All statuses',
   'Published',
+  'Unpublished',
   'Pending Review',
   'Draft',
   'Archived',
@@ -29,7 +32,7 @@ function AdminRejectModal({ open, onClose, onConfirm, notice, language }) {
 
   const submit = (e) => {
     e.preventDefault()
-    if (!reason.trim()) return
+    if (reason.trim().length < 10) return
     onConfirm(notice.id, reason.trim())
     setReason('')
     onClose()
@@ -64,6 +67,7 @@ function AdminRejectModal({ open, onClose, onConfirm, notice, language }) {
               'जस्तै: अपूर्ण योग्यता वा सम्पर्क विवरण नखुलेको।',
             )}
             required
+            minLength={10}
             rows={3}
             value={reason}
           />
@@ -78,7 +82,7 @@ function AdminRejectModal({ open, onClose, onConfirm, notice, language }) {
           <Button onClick={onClose} variant="secondary">
             {tx(language, 'Cancel', 'रद्द गर्नुहोस्')}
           </Button>
-          <Button disabled={!reason.trim()} icon="close" type="submit" variant="danger">
+          <Button disabled={reason.trim().length < 10} icon="close" type="submit" variant="danger">
             {tx(language, 'Confirm rejection', 'अस्वीकार पुष्टि गर्नुहोस्')}
           </Button>
         </div>
@@ -87,7 +91,7 @@ function AdminRejectModal({ open, onClose, onConfirm, notice, language }) {
   )
 }
 
-function NoticeDraftModal({
+export function NoticeDraftModal({
   open,
   onClose,
   onSubmit,
@@ -96,9 +100,10 @@ function NoticeDraftModal({
   defaultSource = 'ngo',
   role = 'org',
 }) {
-  const [source, setSource] = useState(initialData?.source || defaultSource)
-  const [category, setCategory] = useState(initialData?.category || 'Training')
+  const [source] = useState(initialData?.source || (role === 'admin' ? 'gov' : defaultSource))
+  const [category, setCategory] = useState(initialData?.category || (role === 'admin' ? 'General' : 'Training'))
   const [title, setTitle] = useState(initialData?.title || '')
+  const [nepaliTitle, setNepaliTitle] = useState(initialData?.nepaliTitle || '')
   const [original, setOriginal] = useState(initialData?.original || '')
   const [originalLanguage, setOriginalLanguage] = useState(initialData?.originalLanguage || 'ne')
   const [nepaliTranslation, setNepaliTranslation] = useState(initialData?.nepaliTranslation || initialData?.translation || '')
@@ -109,10 +114,14 @@ function NoticeDraftModal({
   const [deadline, setDeadline] = useState(initialData?.deadline || '')
   const [sourceAuthority, setSourceAuthority] = useState(initialData?.sourceAuthority || '')
   const [sourceUrl, setSourceUrl] = useState(initialData?.sourceUrl || '')
-  const [ocrNoticeMessage, setOcrNoticeMessage] = useState('')
+  const [referenceNumber, setReferenceNumber] = useState(initialData?.referenceNumber || '')
+  const [contactEmail, setContactEmail] = useState(initialData?.contactEmail || '')
+  const [contactPhone, setContactPhone] = useState(initialData?.contactPhone || '')
+  const [formError, setFormError] = useState('')
 
   const close = () => {
     setTitle('')
+    setNepaliTitle('')
     setOriginal('')
     setNepaliTranslation('')
     setEnglishTranslation('')
@@ -122,43 +131,39 @@ function NoticeDraftModal({
     setDeadline('')
     setSourceAuthority('')
     setSourceUrl('')
-    setOcrNoticeMessage('')
+    setReferenceNumber('')
+    setContactEmail('')
+    setContactPhone('')
+    setFormError('')
     onClose()
   }
 
-  // Simulated OCR / PDF extraction handler (honestly labelled as simulated demonstration)
-  const handleSimulatedOcr = () => {
-    setTitle('Vocational Skills Training Stipend Notice (Scanned Gazette Demo)')
-    setSource('gov')
-    setSourceAuthority('Ministry of Women, Children and Senior Citizens (Demonstration metadata)')
-    setSourceUrl('') // As instructed: Use sourceUrl: null if no official source has been verified; never fabricate link
-    setOriginalLanguage('ne')
-    setLocation('Bagmati Province')
-    setEligibility('Adult women community members; verify through local district social office.')
-    setDeadline('Dec 30, 2026')
-    setOriginal(
-      'नेपाल सरकार महिला, बालबालिका तथा ज्येष्ठ नागरिक मन्त्रालयको राजपत्र सूचना अनुसार पुनर्स्थापना केन्द्रहरूलाई लक्षित गरी आयआर्जनमूलक व्यावसायिक अनुदान विनियोजन गरिएको छ। (Scanned PDF OCR Demo Extract)',
-    )
-    setNepaliTranslation('आयआर्जनमूलक सीप विकासका लागि प्रादेशिक व्यावसायिक तालिम भत्ताका लागि आवेदन खुला गरिएको छ।')
-    setEnglishTranslation('Provincial vocational training stipends announced to support women in income-generating livelihoods.')
-    setSimplifiedSummary('सरकारी व्यावसायिक तालिम अनुदान सूचना। स्थानीय सामाजिक विकास कार्यालयमार्फत आवेदन दिन सकिनेछ।')
-    setOcrNoticeMessage(
-      tx(
-        language,
-        'Draft populated from simulated OCR demonstration. All extracted fields are editable and remain unpublished until admin verification.',
-        'सिम्युलेटेड OCR डेमोबाट मस्यौदा भरियो। सबै विवरणहरू सम्पादनयोग्य छन् र प्रशासकीय प्रमाणीकरण नभएसम्म प्रकाशित हुँदैनन्।',
-      ),
-    )
-  }
-
   const handleAction = (asDraft) => {
-    if (!title.trim() || !original.trim()) return
+    if (
+      !title.trim() ||
+      !nepaliTitle.trim() ||
+      !original.trim() ||
+      (!asDraft && source === 'gov' && (!sourceAuthority.trim() || !referenceNumber.trim()))
+    ) {
+      setFormError(tx(
+        language,
+        source === 'gov'
+          ? 'Enter both notice titles, the body, source name, and reference number before publishing.'
+          : 'Enter both notice titles and the notice body before saving.',
+        source === 'gov'
+          ? 'प्रकाशित गर्नुअघि दुवै शीर्षक, पाठ, स्रोतको नाम र सन्दर्भ नम्बर राख्नुहोस्।'
+          : 'सुरक्षित गर्नुअघि दुवै शीर्षक र सूचनाको पाठ राख्नुहोस्।',
+      ))
+      return
+    }
+    setFormError('')
     onSubmit(
       {
         source,
         sourceType: source === 'gov' ? 'government' : 'ngo',
-        category: source === 'ngo' ? category : 'General',
+        category,
         title: title.trim(),
+        nepaliTitle: nepaliTitle.trim(),
         original: original.trim(),
         originalLanguage,
         nepaliTranslation: nepaliTranslation.trim() || original.trim(),
@@ -168,13 +173,15 @@ function NoticeDraftModal({
         location: location.trim() || 'Bagmati Province',
         eligibility: eligibility.trim() || 'Open to all community members.',
         deadline: deadline.trim() || 'Open',
-        sourceAuthority: sourceAuthority.trim() || (source === 'gov' ? 'Government of Nepal (Demo attribution)' : 'NGO Partner'),
+        sourceAuthority: sourceAuthority.trim() || (source === 'gov' ? 'Government of Nepal' : 'NGO Partner'),
         sourceUrl: sourceUrl.trim() || null,
-        isSyntheticDemo: true,
+        referenceNumber: referenceNumber.trim(),
+        contactEmail: contactEmail.trim(),
+        contactPhone: contactPhone.trim(),
         aiGenerated: Boolean(nepaliTranslation || englishTranslation || simplifiedSummary),
-        reviewStatus: role === 'admin' && !asDraft ? 'approved' : 'pending_review',
+        reviewStatus: role === 'admin' && !asDraft ? 'approved' : asDraft ? 'draft' : 'pending_review',
         publicationStatus: asDraft ? 'draft' : role === 'admin' ? 'published' : 'unpublished',
-        status: asDraft ? 'draft' : role === 'admin' ? 'approved' : 'pending_review',
+        status: asDraft ? 'draft' : role === 'admin' ? 'published' : 'pending_review',
       },
       asDraft,
     )
@@ -204,38 +211,24 @@ function NoticeDraftModal({
           handleAction(false)
         }}
       >
-        {/* Simulated OCR Demo Button */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f5f0eb', padding: '10px 14px', borderRadius: '8px' }}>
-          <div>
-            <strong style={{ fontSize: '13px' }}>{tx(language, 'Simulated PDF / Gazette OCR Extract (Demo)', 'नमुना PDF / राजपत्र OCR पाठ संकलन (डेमो)')}</strong>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              {tx(language, 'Demonstrates accessibility ingestion from public gazette scans without live cloud processing.', 'क्लाउड प्रशोधन बिना सार्वजनिक राजपत्रबाट नमुना पाठ संकलनको प्रदर्शन।')}
-            </p>
-          </div>
-          <Button icon="document_scanner" onClick={handleSimulatedOcr} size="small" type="button" variant="secondary">
-            {tx(language, 'Run OCR Demo', 'OCR डेमो चलाउनुहोस्')}
-          </Button>
-        </div>
-
-        {ocrNoticeMessage && (
-          <div className="notice-inline notice-inline-info">
-            <Icon name="verified_user" />
-            <span>{ocrNoticeMessage}</span>
+        {formError && (
+          <div className="notice-inline notice-inline-warning" role="alert">
+            <Icon name="info" />
+            <span>{formError}</span>
           </div>
         )}
-
         <div className="form-row">
-          <Field label={tx(language, 'Notice type', 'सूचनाको प्रकार')}>
-            <select
-              className="input-control"
-              disabled={role === 'org'}
-              onChange={(e) => setSource(e.target.value)}
-              value={source}
-            >
-              <option value="ngo">{tx(language, 'NGO Notice / Opportunity', 'संस्थागत सूचना / अवसर')}</option>
-              {role === 'admin' && <option value="gov">{tx(language, 'Government Notice', 'सरकारी सूचना')}</option>}
-            </select>
-          </Field>
+          {(role === 'org' || initialData) && (
+            <Field label={tx(language, 'Notice type', 'सूचनाको प्रकार')}>
+              <input
+                className="input-control"
+                disabled
+                value={source === 'gov'
+                  ? tx(language, 'Government', 'सरकारी')
+                  : tx(language, 'NGO', 'संस्थागत')}
+              />
+            </Field>
+          )}
 
           {source === 'ngo' ? (
             <Field label={tx(language, 'Category', 'वर्ग')}>
@@ -250,39 +243,55 @@ function NoticeDraftModal({
               </select>
             </Field>
           ) : (
-            <Field label={tx(language, 'Original Language', 'मूल भाषा')}>
-              <select
-                className="input-control"
-                onChange={(e) => setOriginalLanguage(e.target.value)}
-                value={originalLanguage}
-              >
-                <option value="ne">Nepali (नेपाली)</option>
-                <option value="en">English</option>
+            <Field label={tx(language, 'Category', 'वर्ग')}>
+              <select className="input-control" onChange={(e) => setCategory(e.target.value)} value={category}>
+                {GOVERNMENT_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
               </select>
             </Field>
           )}
         </div>
 
-        <Field label={tx(language, 'Notice title', 'सूचनाको शीर्षक')}>
-          <input
-            className="input-control"
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder={tx(language, 'e.g. Vocational skills grant notice', 'जस्तै: सीप विकास अनुदान सूचना')}
-            required
-            value={title}
-          />
-        </Field>
+        <div className="form-row">
+          <Field label={tx(language, 'Title in English', 'अंग्रेजी शीर्षक')}>
+            <input className="input-control" onChange={(event) => setTitle(event.target.value)} required value={title} />
+          </Field>
+          <Field label={tx(language, 'Title in Nepali', 'नेपाली शीर्षक')}>
+            <input className="input-control" onChange={(event) => setNepaliTitle(event.target.value)} required value={nepaliTitle} />
+          </Field>
+        </div>
+
+        {source === 'gov' && (
+          <Field label={tx(language, 'Original Language', 'मूल भाषा')}>
+            <select className="input-control" onChange={(e) => setOriginalLanguage(e.target.value)} value={originalLanguage}>
+              <option value="ne">Nepali (नेपाली)</option>
+              <option value="en">English</option>
+            </select>
+          </Field>
+        )}
 
         <div className="form-row">
-          <Field label={tx(language, 'Source Authority / Issuing Body', 'जारी गर्ने आधिकारिक निकाय')}>
+          <Field label={source === 'gov'
+            ? tx(language, 'Source name / issuing body', 'स्रोतको नाम / जारी गर्ने निकाय')
+            : tx(language, 'Organization name', 'संस्थाको नाम')}>
             <input
               className="input-control"
               onChange={(e) => setSourceAuthority(e.target.value)}
-              placeholder="e.g. Ministry of Women, Children and Senior Citizens"
+              placeholder={source === 'gov' ? 'e.g. Ministry of Health and Population' : ''}
+              required={source === 'gov' && !initialData}
               value={sourceAuthority}
             />
           </Field>
-          <Field label={tx(language, 'Source URL (Leave blank if unverified in demo)', 'स्रोत लिङ्क (प्रमाणित नभए खाली छोड्नुहोस्)')}>
+          {source === 'gov' && (
+            <Field label={tx(language, 'Reference number', 'सन्दर्भ नम्बर')}>
+              <input className="input-control" onChange={(e) => setReferenceNumber(e.target.value)} required={!initialData} value={referenceNumber} />
+            </Field>
+          )}
+        </div>
+
+        {source === 'gov' && (
+          <Field label={tx(language, 'Source URL (leave blank if unverified)', 'स्रोत लिङ्क (प्रमाणित नभए खाली छोड्नुहोस्)')}>
             <input
               className="input-control"
               onChange={(e) => setSourceUrl(e.target.value)}
@@ -290,13 +299,13 @@ function NoticeDraftModal({
               value={sourceUrl}
             />
           </Field>
-        </div>
+        )}
 
-        <Field label={tx(language, 'Original Public Text (Official Gazette / Flyer Text)', 'मूल सार्वजनिक पाठ (राजपत्र वा सूचनाको मूल पाठ)')}>
+        <Field label={tx(language, 'Notice body', 'सूचनाको मुख्य पाठ')}>
           <textarea
             className="input-control textarea-control"
             onChange={(event) => setOriginal(event.target.value)}
-            placeholder={tx(language, 'Paste exact official public notification text…', 'आधिकारिक सूचनाको मूल पाठ राख्नुहोस्…')}
+            placeholder={tx(language, 'Enter the public notice text…', 'सार्वजनिक सूचनाको पाठ राख्नुहोस्…')}
             required
             rows={3}
             value={original}
@@ -362,6 +371,25 @@ function NoticeDraftModal({
           />
         </Field>
 
+        <div className="form-row">
+          <Field label={tx(language, 'Public contact email', 'सार्वजनिक सम्पर्क इमेल')}>
+            <input
+              className="input-control"
+              onChange={(e) => setContactEmail(e.target.value)}
+              type="email"
+              value={contactEmail}
+            />
+          </Field>
+          <Field label={tx(language, 'Public contact phone', 'सार्वजनिक सम्पर्क फोन')}>
+            <input
+              className="input-control"
+              onChange={(e) => setContactPhone(e.target.value)}
+              type="tel"
+              value={contactPhone}
+            />
+          </Field>
+        </div>
+
         {initialData?.reviewStatus === 'approved' && role === 'org' && (
           <div className="notice-inline notice-inline-warning">
             <Icon name="info" />
@@ -393,7 +421,7 @@ function NoticeDraftModal({
             </Button>
             <Button icon={role === 'admin' ? 'publish' : 'send'} type="submit">
               {role === 'admin'
-                ? tx(language, 'Approve & Publish', 'स्वीकृत तथा प्रकाशित')
+                ? tx(language, 'Publish', 'प्रकाशित गर्नुहोस्')
                 : tx(language, 'Submit for review', 'समीक्षाका लागि पेस')}
             </Button>
           </div>
@@ -469,9 +497,6 @@ function NoticeDetailModal({ open, onClose, notice, language }) {
               <Badge tone="mint">{tx(language, 'Verified NGO Notice', 'प्रमाणित संस्थागत सूचना')}</Badge>
             )}
             <Badge tone="neutral">{notice.category || 'Public Support'}</Badge>
-            {notice.isSyntheticDemo && (
-              <Badge tone="lavender">{tx(language, 'Demonstration Record', 'नमुना अभिलेख')}</Badge>
-            )}
           </div>
 
           <div style={{ display: 'flex', gap: '6px' }}>
@@ -498,25 +523,30 @@ function NoticeDetailModal({ open, onClose, notice, language }) {
           </div>
           <div>
             <span>{tx(language, 'Publication Date', 'प्रकाशन मिति')}</span>
-            <strong>{notice.publicationDate || 'Nov 2026 (Demo)'}</strong>
+            <strong>{notice.publicationDate || 'Nov 2026'}</strong>
           </div>
           <div>
             <span>{tx(language, 'Ingestion Date', 'संकलन मिति')}</span>
-            <strong>{notice.ingestionDate || 'Nov 2026 (Demo)'}</strong>
+            <strong>{notice.ingestionDate || 'Nov 2026'}</strong>
           </div>
         </div>
 
-        {/* Verified Source URL or honest demonstration fallback */}
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          <strong>{tx(language, 'Official Source Link:', 'आधिकारिक स्रोत लिङ्क:')}</strong>{' '}
-          {notice.sourceUrl ? (
+        {notice.sourceUrl && (
+          <div style={{ fontSize: '14px', color: 'var(--muted)' }}>
+            <strong>{tx(language, 'Official Source Link:', 'आधिकारिक स्रोत लिङ्क:')}</strong>{' '}
             <a href={notice.sourceUrl} rel="noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }} target="_blank">
               {notice.sourceUrl}
             </a>
-          ) : (
-            <span>{tx(language, 'None provided in synthetic demonstration (sourceUrl: null).', 'नमुना प्रदर्शनमा कुनै बाह्य लिङ्क समावेश छैन (sourceUrl: null)।')}</span>
-          )}
-        </div>
+          </div>
+        )}
+
+        {(notice.referenceNumber || notice.contactEmail || notice.contactPhone) && (
+          <div className="notice-contact-details">
+            {notice.referenceNumber && <span><strong>{tx(language, 'Reference', 'सन्दर्भ')}:</strong> {notice.referenceNumber}</span>}
+            {notice.contactEmail && <span><strong>{tx(language, 'Contact email', 'सम्पर्क इमेल')}:</strong> {notice.contactEmail}</span>}
+            {notice.contactPhone && <span><strong>{tx(language, 'Contact phone', 'सम्पर्क फोन')}:</strong> {notice.contactPhone}</span>}
+          </div>
+        )}
 
         {/* Content View Mode Switcher */}
         <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '8px', marginTop: '8px' }}>
@@ -548,7 +578,7 @@ function NoticeDetailModal({ open, onClose, notice, language }) {
         {/* Content Display Card */}
         <div style={{ background: viewMode === 'original' ? '#fdfcf9' : '#f8f9fa', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '14px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
               {viewMode === 'original'
                 ? tx(language, 'Official Notification Text (Unaltered)', 'आधिकारिक सार्वजनिक सूचना पाठ')
                 : viewMode === 'english'
@@ -606,25 +636,46 @@ export default function NoticesPage({
   onDeleteNotice,
   onSubmitForReview,
   onApprove,
+  onPublishNotice,
   onReject,
   onArchiveNotice,
   onRestoreNotice,
   onUnpublishNotice,
+  onWithdrawNotice,
   onRetry,
+  reviewQueueOnly = false,
+  noticeId,
+  onOpenNotice,
+  onCloseNotice,
   language,
 }) {
   const [activeTab, setActiveTab] = useState('ngo') // 'ngo' | 'gov'
   const [categoryFilter, setCategoryFilter] = useState('All categories')
   const [adminStatusFilter, setAdminStatusFilter] = useState('All statuses')
+  const [adminDateFilter, setAdminDateFilter] = useState('All dates')
   const [query, setQuery] = useState('')
   const [showNew, setShowNew] = useState(false)
   const [editingNotice, setEditingNotice] = useState(null)
   const [selectedDetailNotice, setSelectedDetailNotice] = useState(null)
   const [rejectingNotice, setRejectingNotice] = useState(null)
+  const [confirmingAction, setConfirmingAction] = useState(null)
   const [speechStatus, setSpeechStatus] = useState('')
 
   const isAdmin = role === 'admin'
   const isOrg = role === 'org'
+
+  useEffect(() => {
+    if (!noticeId) {
+      setSelectedDetailNotice(null)
+      return
+    }
+    setSelectedDetailNotice(notices.find((notice) => notice.id === noticeId) || null)
+  }, [noticeId, notices])
+
+  const openNoticeDetails = (notice) => {
+    if (onOpenNotice) onOpenNotice(notice.id)
+    else setSelectedDetailNotice(notice)
+  }
 
   // Voice Search / Speech-to-Text Handler (with honest browser support check)
   const handleVoiceSearch = () => {
@@ -696,6 +747,13 @@ export default function NoticesPage({
       // Admins see all notices (draft, pending_review, approved, rejected, archived)
       if (!isAdmin && !isOrg && !isNoticePublished) return false
       if (isOrg && (notice.source === 'gov' || notice.sourceType === 'government') && !isNoticePublished) return false
+      if (isOrg && !notice.isOwnNotice) return false
+      const isNoticePendingReview =
+        notice.reviewStatus === 'pending_review' ||
+        notice.reviewStatus === 'pending' ||
+        notice.status === 'under_review' ||
+        notice.publicationStatus === 'under_review'
+      if (reviewQueueOnly && !isNoticePendingReview) return false
 
       // Tab match
       const isGovSource = notice.source === 'gov' || notice.sourceType === 'government'
@@ -705,6 +763,7 @@ export default function NoticesPage({
       // Admin Status Filter
       if (isAdmin && adminStatusFilter !== 'All statuses') {
         if (adminStatusFilter === 'Published' && notice.publicationStatus !== 'published' && notice.status !== 'approved') return false
+        if (adminStatusFilter === 'Unpublished' && notice.publicationStatus !== 'unpublished') return false
         if (adminStatusFilter === 'Pending Review') {
           if (notice.publicationStatus !== 'unpublished' || notice.reviewStatus !== 'pending_review') {
             return false
@@ -713,6 +772,19 @@ export default function NoticesPage({
         if (adminStatusFilter === 'Draft' && notice.publicationStatus !== 'draft' && notice.status !== 'draft') return false
         if (adminStatusFilter === 'Archived' && notice.publicationStatus !== 'archived' && notice.status !== 'archived') return false
         if (adminStatusFilter === 'Rejected' && notice.reviewStatus !== 'rejected' && notice.status !== 'rejected') return false
+      }
+
+      if (isAdmin && adminDateFilter !== 'All dates') {
+        const createdAt = notice.createdAt
+          ? new Date(notice.createdAt)
+          : notice.ingestionDate
+            ? new Date(notice.ingestionDate)
+            : null
+        if (!createdAt || Number.isNaN(createdAt.getTime())) return false
+        const ageDays = (Date.now() - createdAt.getTime()) / 86400000
+        if (adminDateFilter === 'Last 7 days' && ageDays > 7) return false
+        if (adminDateFilter === 'Last 30 days' && ageDays > 30) return false
+        if (adminDateFilter === 'Older' && ageDays <= 30) return false
       }
 
       // Category filter (applicable for NGO notices)
@@ -729,11 +801,19 @@ export default function NoticesPage({
 
       return true
     })
-  }, [notices, isAdmin, isOrg, activeTab, adminStatusFilter, categoryFilter, query])
+  }, [notices, isAdmin, isOrg, activeTab, adminStatusFilter, adminDateFilter, categoryFilter, query, reviewQueueOnly])
 
   const ngoCount = notices.filter((n) => {
     const isGov = n.source === 'gov' || n.sourceType === 'government'
     if (isGov) return false
+    if (reviewQueueOnly) {
+      return (
+        n.reviewStatus === 'pending_review' ||
+        n.reviewStatus === 'pending' ||
+        n.status === 'under_review' ||
+        n.publicationStatus === 'under_review'
+      )
+    }
     if (!isAdmin && !isOrg) {
       return (n.publicationStatus === 'published' || (!n.publicationStatus && n.status === 'approved')) &&
              (n.reviewStatus === 'approved' || (!n.reviewStatus && n.status === 'approved'))
@@ -744,12 +824,26 @@ export default function NoticesPage({
   const govCount = notices.filter((n) => {
     const isGov = n.source === 'gov' || n.sourceType === 'government'
     if (!isGov) return false
+    if (reviewQueueOnly) {
+      return (
+        n.reviewStatus === 'pending_review' ||
+        n.reviewStatus === 'pending' ||
+        n.status === 'under_review' ||
+        n.publicationStatus === 'under_review'
+      )
+    }
     if (!isAdmin && !isOrg) {
       return (n.publicationStatus === 'published' || (!n.publicationStatus && n.status === 'approved')) &&
              (n.reviewStatus === 'approved' || (!n.reviewStatus && n.status === 'approved'))
     }
     return true
   }).length
+
+  const formatNoticeDate = (value) => {
+    if (!value) return '—'
+    const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value)
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString(language === 'ne' ? 'ne-NP' : 'en')
+  }
 
   const getStatusBadge = (notice) => {
     const pubStatus = notice.publicationStatus || (notice.status === 'approved' ? 'published' : 'draft')
@@ -761,16 +855,16 @@ export default function NoticesPage({
     if (pubStatus === 'published' && revStatus === 'approved') {
       return <Badge dot tone="green">{tx(language, 'Published', 'प्रकाशित')}</Badge>
     }
-    if (pubStatus === 'unpublished') {
-      return <Badge dot tone="peach">{tx(language, 'Unpublished', 'अप्रकाशित')}</Badge>
-    }
     if (revStatus === 'rejected') {
       return <Badge dot tone="rose">{tx(language, 'Rejected', 'अस्वीकृत')}</Badge>
     }
     if (pubStatus === 'draft') {
       return <Badge dot tone="neutral">{tx(language, 'Draft', 'मस्यौदा')}</Badge>
     }
-    return <Badge dot tone="peach">{tx(language, 'Pending Review', 'समीक्षा बाँकी')}</Badge>
+    if (revStatus === 'pending_review') {
+      return <Badge dot tone="peach">{tx(language, 'In review', 'समीक्षामा')}</Badge>
+    }
+    return <Badge dot tone="neutral">{tx(language, 'Unpublished', 'अप्रकाशित')}</Badge>
   }
 
   return (
@@ -778,15 +872,26 @@ export default function NoticesPage({
       <PageHeader
         description={tx(
           language,
-          'Browse public NGO opportunities, training programs, financial aid, and verified government notices across Nepal.',
-          'नेपालभरिका गैरसरकारी संस्थाका अवसर, तालिम कार्यक्रम, आर्थिक सहयोग र प्रमाणित सरकारी सूचनाहरू हेर्नुहोस्।',
+          isOrg
+            ? 'Manage your organization’s private drafts and submitted notices.'
+            : reviewQueueOnly
+              ? 'Review submitted NGO notices before they are published.'
+              : 'Browse public NGO opportunities, training programs, financial aid, and verified government notices across Nepal.',
+          isOrg
+            ? 'आफ्नो संस्थाका मस्यौदा र पेस गरिएका सूचनाहरू व्यवस्थापन गर्नुहोस्।'
+            : reviewQueueOnly
+              ? 'प्रकाशित गर्नुअघि संस्थाबाट पेस गरिएका सूचनाहरू समीक्षा गर्नुहोस्।'
+              : 'नेपालभरिका गैरसरकारी संस्थाका अवसर, तालिम कार्यक्रम, आर्थिक सहयोग र प्रमाणित सरकारी सूचनाहरू हेर्नुहोस्।',
         )}
-        eyebrow={tx(language, 'PUBLIC INFORMATION', 'सार्वजनिक जानकारी')}
-        title={tx(language, 'Notices & Support Opportunities', 'सूचना तथा सहयोगका अवसरहरू')}
+        title={isOrg
+          ? tx(language, 'My notices', 'मेरा सूचनाहरू')
+          : reviewQueueOnly
+            ? tx(language, 'Notices awaiting review', 'समीक्षाका लागि पर्खिरहेका सूचनाहरू')
+            : tx(language, 'Notices & Support Opportunities', 'सूचना तथा सहयोगका अवसरहरू')}
         action={
           (isAdmin || isOrg) && (
             <Button icon="add" onClick={() => setShowNew(true)}>
-              {isAdmin ? tx(language, 'Add notice', 'सूचना थप्नुहोस्') : tx(language, 'Create NGO notice', 'संस्थागत सूचना सिर्जना')}
+              {isAdmin ? tx(language, 'Create government notice', 'सरकारी सूचना सिर्जना') : tx(language, 'New notice', 'नयाँ सूचना')}
             </Button>
           )
         }
@@ -803,7 +908,7 @@ export default function NoticesPage({
       )}
 
       {/* Main Section Tabs: NGO Notices vs Government Notices */}
-      <div className="notices-main-tabs" role="tablist">
+      {!isOrg && <div className="notices-main-tabs" role="tablist">
         <button
           aria-selected={activeTab === 'ngo'}
           className={`notice-tab-btn ${activeTab === 'ngo' ? 'notice-tab-btn-active' : ''}`}
@@ -827,7 +932,7 @@ export default function NoticesPage({
           <span>{tx(language, 'Government Notices', 'सरकारी सूचनाहरू')}</span>
           <Badge tone={activeTab === 'gov' ? 'peach' : 'neutral'}>{govCount}</Badge>
         </button>
-      </div>
+      </div>}
 
       <div className="list-toolbar">
         <div className="search-field" style={{ display: 'flex', alignItems: 'center' }}>
@@ -883,6 +988,16 @@ export default function NoticesPage({
             ))}
           </div>
         )}
+        {isAdmin && !reviewQueueOnly && (
+          <label className="notice-date-filter">
+            <span>{tx(language, 'Created', 'सिर्जना')}</span>
+            <select className="input-control" onChange={(event) => setAdminDateFilter(event.target.value)} value={adminDateFilter}>
+              {['All dates', 'Last 7 days', 'Last 30 days', 'Older'].map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* Error Banner with Retry */}
@@ -908,8 +1023,73 @@ export default function NoticesPage({
         </div>
       )}
 
+      {isOrg && (
+        <div className="notice-table-scroll">
+          <table className="notice-management-table">
+            <thead>
+              <tr>
+                <th scope="col">{tx(language, 'Notice', 'सूचना')}</th>
+                <th scope="col">{tx(language, 'Status', 'स्थिति')}</th>
+                <th scope="col">{tx(language, 'Created', 'सिर्जना')}</th>
+                <th scope="col">{tx(language, 'Last updated', 'अन्तिम अपडेट')}</th>
+                <th scope="col">{tx(language, 'Actions', 'कार्य')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredNotices.map((notice) => {
+                const editable = notice.publicationStatus === 'draft' || notice.reviewStatus === 'rejected'
+                const pending = notice.reviewStatus === 'pending_review'
+                return (
+                  <tr key={notice.id}>
+                    <td data-label={tx(language, 'Notice', 'सूचना')}>
+                      <Badge tone="mint">{tx(language, 'NGO', 'संस्थागत')}</Badge>
+                      <strong>{language === 'ne' && notice.nepaliTitle ? notice.nepaliTitle : notice.title}</strong>
+                      <span>{notice.category} · {notice.location}</span>
+                      {notice.reviewStatus === 'rejected' && notice.rejectionReason && (
+                        <div className="notice-rejection-reason">
+                          <strong>{tx(language, 'Reason for rejection', 'अस्वीकारको कारण')}</strong>
+                          <span>{notice.rejectionReason}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td data-label={tx(language, 'Status', 'स्थिति')}>{getStatusBadge(notice)}</td>
+                    <td data-label={tx(language, 'Created', 'सिर्जना')}>{formatNoticeDate(notice.createdAt || notice.ingestionDate)}</td>
+                    <td data-label={tx(language, 'Last updated', 'अन्तिम अपडेट')}>{formatNoticeDate(notice.updatedAt || notice.lastUpdatedAt || notice.ingestionDate)}</td>
+                    <td data-label={tx(language, 'Actions', 'कार्य')}>
+                      <div className="notice-action-buttons">
+                        {editable && (
+                          <Button icon="edit" onClick={() => setEditingNotice(notice)} size="small" variant="secondary">
+                            {tx(language, notice.reviewStatus === 'rejected' ? 'Edit and resubmit' : 'Edit', notice.reviewStatus === 'rejected' ? 'सम्पादन गरी पुनः पेस' : 'सम्पादन')}
+                          </Button>
+                        )}
+                        {editable && onSubmitForReview && (
+                          <Button icon="send" onClick={() => onSubmitForReview(notice.id)} size="small">
+                            {tx(language, 'Submit for review', 'समीक्षाका लागि पेस')}
+                          </Button>
+                        )}
+                        {pending && onWithdrawNotice && (
+                          <Button icon="undo" onClick={() => onWithdrawNotice(notice.id)} size="small" variant="secondary">
+                            {tx(language, 'Withdraw', 'फिर्ता लिनुहोस्')}
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!filteredNotices.length && !loading && !error && (
+            <Card className="empty-card">
+              <AssetImage alt="" className="empty-illustration-img" fallbackSrc={IMAGE_PATHS.illustrations.emptyNotices} src={IMAGE_PATHS.illustrations.emptyNotices} />
+              <strong>{tx(language, 'No notices from your organization yet.', 'तपाईंको संस्थाबाट हालसम्म सूचना छैन।')}</strong>
+            </Card>
+          )}
+        </div>
+      )}
+
       <div className="notice-list">
-        {filteredNotices.map((notice) => {
+        {filteredNotices.filter(() => !isOrg).map((notice) => {
           const isGov = notice.source === 'gov' || notice.sourceType === 'government'
           const isPublished = (notice.publicationStatus === 'published' || (!notice.publicationStatus && notice.status === 'approved'))
           const isArchived = notice.publicationStatus === 'archived'
@@ -926,6 +1106,9 @@ export default function NoticesPage({
                     {notice.category && (
                       <Badge tone="mint">{notice.category}</Badge>
                     )}
+                    <Badge tone={isGov ? 'neutral' : 'green'}>
+                      {isGov ? tx(language, 'Government', 'सरकारी') : tx(language, 'NGO', 'संस्थागत')}
+                    </Badge>
                     {getStatusBadge(notice)}
                   </div>
                   <div className="notice-subline">
@@ -952,7 +1135,7 @@ export default function NoticesPage({
                   </button>
                   <Button
                     icon="open_in_new"
-                    onClick={() => setSelectedDetailNotice(notice)}
+                    onClick={() => openNoticeDetails(notice)}
                     size="small"
                     variant="secondary"
                   >
@@ -994,21 +1177,28 @@ export default function NoticesPage({
               {/* Admin Moderation Controls */}
               {isAdmin && (
                 <div className="notice-card-footer">
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                     <strong>{tx(language, 'Review Status:', 'समीक्षा स्थिति:')}</strong> {notice.reviewStatus || 'pending_review'} · <strong>{tx(language, 'Publication:', 'प्रकाशन:')}</strong> {notice.publicationStatus || 'draft'}
                   </span>
                   <div className="notice-action-buttons">
-                    {!isPublished && (
+                    {(notice.reviewStatus === 'pending_review' || notice.reviewStatus === 'pending' || notice.status === 'under_review' || notice.publicationStatus === 'under_review') && !isPublished && (
                       <Button
                         icon="check_circle"
                         onClick={() => onApprove(notice.id)}
                         size="small"
                       >
-                        {tx(language, 'Approve & Publish', 'स्वीकृत तथा प्रकाशित')}
+                        {(notice.source === 'gov' || notice.sourceType === 'government')
+                          ? tx(language, 'Approve government notice', 'सरकारी सूचना स्वीकृत गर्नुहोस्')
+                          : tx(language, 'Approve notice', 'सूचना स्वीकृत गर्नुहोस्')}
+                      </Button>
+                    )}
+                    {notice.reviewStatus === 'approved' && notice.publicationStatus !== 'published' && onPublishNotice && (
+                      <Button icon="publish" onClick={() => onPublishNotice(notice.id)} size="small">
+                        {tx(language, 'Publish', 'प्रकाशित गर्नुहोस्')}
                       </Button>
                     )}
 
-                    {(notice.reviewStatus === 'pending_review' || notice.status === 'needs_review' || notice.status === 'pending_review') && (
+                    {(notice.reviewStatus === 'pending_review' || notice.reviewStatus === 'pending' || notice.status === 'under_review' || notice.publicationStatus === 'under_review' || notice.status === 'needs_review') && (
                       <Button
                         icon="cancel"
                         onClick={() => setRejectingNotice(notice)}
@@ -1022,7 +1212,7 @@ export default function NoticesPage({
                     {isPublished && onUnpublishNotice && (
                       <Button
                         icon="visibility_off"
-                        onClick={() => onUnpublishNotice(notice.id)}
+                        onClick={() => setConfirmingAction({ type: 'unpublish', notice })}
                         size="small"
                         variant="secondary"
                       >
@@ -1033,7 +1223,7 @@ export default function NoticesPage({
                     {!isArchived && onArchiveNotice && (
                       <Button
                         icon="archive"
-                        onClick={() => onArchiveNotice(notice.id)}
+                        onClick={() => setConfirmingAction({ type: 'archive', notice })}
                         size="small"
                         variant="secondary"
                       >
@@ -1131,17 +1321,6 @@ export default function NoticesPage({
                       </Button>
                     )}
 
-                    {!isArchived && onArchiveNotice && (
-                      <Button
-                        icon="archive"
-                        onClick={() => onArchiveNotice(notice.id)}
-                        size="small"
-                        variant="secondary"
-                      >
-                        {tx(language, 'Archive', 'अभिलेख')}
-                      </Button>
-                    )}
-
                     {onDeleteNotice && (
                       <Button
                         icon="delete"
@@ -1159,7 +1338,7 @@ export default function NoticesPage({
           )
         })}
 
-        {!filteredNotices.length && (
+        {!isOrg && !filteredNotices.length && !loading && !error && (
           <Card className="empty-card">
             <AssetImage
               alt=""
@@ -1167,7 +1346,9 @@ export default function NoticesPage({
               fallbackSrc={IMAGE_PATHS.illustrations.emptyNotices}
               src={IMAGE_PATHS.illustrations.emptyNotices}
             />
-            <strong>{tx(language, 'No notices available in this category.', 'यो वर्गमा कुनै सूचना उपलब्ध छैन।')}</strong>
+            <strong>{reviewQueueOnly
+              ? tx(language, 'No notices are awaiting review.', 'समीक्षाका लागि सूचना छैन।')
+              : tx(language, 'No notices available in this category.', 'यो वर्गमा कुनै सूचना उपलब्ध छैन।')}</strong>
           </Card>
         )}
       </div>
@@ -1192,7 +1373,7 @@ export default function NoticesPage({
               onUpdateNotice(editingNotice.id, {
                 ...changes,
                 publicationStatus: asDraft ? 'draft' : role === 'admin' ? 'published' : 'unpublished',
-                reviewStatus: role === 'admin' && !asDraft ? 'approved' : 'pending_review',
+                reviewStatus: asDraft ? 'draft' : role === 'admin' ? 'approved' : 'pending_review',
               })
             }
             setEditingNotice(null)
@@ -1206,9 +1387,45 @@ export default function NoticesPage({
         <NoticeDetailModal
           language={language}
           notice={selectedDetailNotice}
-          onClose={() => setSelectedDetailNotice(null)}
+          onClose={() => {
+            setSelectedDetailNotice(null)
+            onCloseNotice?.()
+          }}
           open={Boolean(selectedDetailNotice)}
         />
+      )}
+
+      {confirmingAction && (
+        <Modal
+          description={tx(
+            language,
+            `Confirm you want to ${confirmingAction.type} “${confirmingAction.notice.title}”.`,
+            `“${confirmingAction.notice.nepaliTitle || confirmingAction.notice.title}” सूचनाको कार्य पुष्टि गर्नुहोस्।`,
+          )}
+          onClose={() => setConfirmingAction(null)}
+          open
+          title={tx(
+            language,
+            confirmingAction.type === 'archive' ? 'Archive notice?' : 'Unpublish notice?',
+            confirmingAction.type === 'archive' ? 'सूचना अभिलेख गर्ने?' : 'सूचना अप्रकाशित गर्ने?',
+          )}
+        >
+          <div className="modal-actions">
+            <Button onClick={() => setConfirmingAction(null)} variant="secondary">
+              {tx(language, 'Cancel', 'रद्द गर्नुहोस्')}
+            </Button>
+            <Button
+              onClick={() => {
+                if (confirmingAction.type === 'archive') onArchiveNotice?.(confirmingAction.notice.id)
+                else onUnpublishNotice?.(confirmingAction.notice.id)
+                setConfirmingAction(null)
+              }}
+              variant="danger"
+            >
+              {tx(language, 'Confirm', 'पुष्टि गर्नुहोस्')}
+            </Button>
+          </div>
+        </Modal>
       )}
 
       {rejectingNotice && (

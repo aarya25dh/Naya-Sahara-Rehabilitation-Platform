@@ -339,7 +339,7 @@ function CaseDetailModal({
           </div>
 
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <label style={{ fontSize: '12px', fontWeight: 600 }}>{tx(language, 'Status:', 'स्थिति:')}</label>
+            <label style={{ fontSize: '14px', fontWeight: 600 }}>{tx(language, 'Status:', 'स्थिति:')}</label>
             <select
               className="input-control"
               onChange={(e) => onUpdateStatus(caseItem.id, e.target.value)}
@@ -353,7 +353,7 @@ function CaseDetailModal({
               <option value="closed">{tx(language, 'Closed', 'सकिएको')}</option>
             </select>
 
-            <label style={{ fontSize: '12px', fontWeight: 600 }}>{tx(language, 'Priority:', 'प्राथमिकता:')}</label>
+            <label style={{ fontSize: '14px', fontWeight: 600 }}>{tx(language, 'Priority:', 'प्राथमिकता:')}</label>
             <select
               className="input-control"
               onChange={(e) => onUpdatePriority(caseItem.id, e.target.value)}
@@ -371,13 +371,13 @@ function CaseDetailModal({
         {/* Assigned Staff Row */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-muted, #f8f6f3)', padding: '10px 14px', borderRadius: '8px' }}>
           <div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{tx(language, 'Assigned Caseworker', 'जिम्मेवार सहजकर्ता')}</span>
+            <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>{tx(language, 'Assigned Caseworker', 'जिम्मेवार सहजकर्ता')}</span>
             <div style={{ fontWeight: 600, fontSize: '14px', marginTop: '2px' }}>
               <Icon name="badge" size={16} /> {caseItem.assignedStaffName || tx(language, 'Unassigned', 'जिम्मा नतोकिएको')}
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '12px' }}>{tx(language, 'Reassign:', 'पुनः तोक्नुहोस्:')}</span>
+            <span style={{ fontSize: '14px' }}>{tx(language, 'Reassign:', 'पुनः तोक्नुहोस्:')}</span>
             <select
               className="input-control"
               onChange={(e) => {
@@ -398,7 +398,7 @@ function CaseDetailModal({
         {/* Case Description */}
         {caseItem.description && (
           <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: '8px', padding: '14px' }}>
-            <strong style={{ fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+            <strong style={{ fontSize: '14px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
               {tx(language, 'Initial Case Description & Goals', 'प्रारम्भिक योजना तथा लक्ष्य')}
             </strong>
             <p style={{ margin: '6px 0 0', fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
@@ -437,11 +437,11 @@ function CaseDetailModal({
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 500 }}>{tx(language, 'Visibility:', 'दृश्यता:')}</label>
+                <label style={{ fontSize: '14px', fontWeight: 500 }}>{tx(language, 'Visibility:', 'दृश्यता:')}</label>
                 <select
                   className="input-control"
                   onChange={(e) => setNoteVisibility(e.target.value)}
-                  style={{ width: 'auto', padding: '3px 8px', fontSize: '12px' }}
+                  style={{ width: 'auto', padding: '3px 8px', fontSize: '14px' }}
                   value={noteVisibility}
                 >
                   <option value="internal">{tx(language, 'Staff internal only', 'संस्था सहजकर्तामा मात्र')}</option>
@@ -482,7 +482,7 @@ function CaseDetailModal({
                       ) : (
                         <Badge tone="neutral">{tx(language, 'Internal only', 'आन्तरिक मात्र')}</Badge>
                       )}
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                         {note.createdAt ? new Date(note.createdAt).toLocaleString() : 'Recent'}
                       </span>
                     </div>
@@ -737,7 +737,6 @@ export default function CasesPage({
           'Manage individualized reintegration support cases, assign caseworkers, issue 72-hour handover codes, and track progress notes.',
           'व्यक्तिगत पुनर्स्थापना मामिला व्यवस्थापन गर्नुहोस्, सहजकर्ता तोक्नुहोस्, ७२-घण्टे कोड जारी गर्नुहोस् र प्रगति विवरण राख्नुहोस्।',
         )}
-        eyebrow={tx(language, 'ORGANIZATION WORKSPACE', 'संस्था कार्यस्थल')}
         title={tx(language, 'Cases & Member Support', 'सहयोग मामिला तथा सदस्य व्यवस्थापन')}
         action={
           activeTab === 'cases' ? (
@@ -865,7 +864,7 @@ export default function CasesPage({
                         {getPriorityBadge(c.priority, language)}
                       </div>
                       <h3 style={{ margin: '4px 0 2px', fontSize: '16px' }}>{c.caseTitle}</h3>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{c.category}</span>
+                      <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>{c.category}</span>
                     </div>
                   </div>
 
@@ -888,7 +887,7 @@ export default function CasesPage({
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
                       {c.updatedAt ? `${tx(language, 'Updated:', 'अपडेट:')} ${new Date(c.updatedAt).toLocaleDateString()}` : ''}
                     </span>
                     <Button icon="visibility" onClick={() => setSelectedCase(c)} size="small" variant="secondary">

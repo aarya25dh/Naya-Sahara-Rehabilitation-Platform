@@ -1,4 +1,9 @@
-import { IMAGE_PATHS } from './config/images.js'
+import {
+  initialOrganizationsData,
+  initialOpportunitiesData,
+} from './services/localStore.js'
+
+export const initialOrganizations = initialOrganizationsData
 
 export const initialAssociatedMembers = [
   {
@@ -32,47 +37,5 @@ export const initialAssociatedMembers = [
     communityOptIn: true,
   },
 ]
-export const initialOrganizations = [
-  {
-    id: 'org-asha',
-    name: 'Asha Sathi Nepal',
-    location: 'Lalitpur',
-    category: 'Skills & Reintegration',
-    focus: 'Community support and skills training',
-    contactPhone: '+977-01-5550101 (Demo)',
-    contactEmail: 'contact@ashasathi.example',
-    status: 'approved',
-    verificationStatus: 'verified',
-    logoUrl: IMAGE_PATHS.ngos.ngo1,
-    caseworkerCount: 2,
-    associatedCount: 3,
-  },
-  {
-    id: 'org-ujjwal',
-    name: 'Ujjwal Support Centre',
-    location: 'Pokhara',
-    category: 'Wellbeing & Referrals',
-    focus: 'Post-release wellbeing and referrals',
-    contactPhone: '+977-061-5550102 (Demo)',
-    contactEmail: 'contact@ujjwal.example',
-    status: 'pending',
-    verificationStatus: 'pending',
-    logoUrl: IMAGE_PATHS.ngos.ngo2,
-    caseworkerCount: 1,
-    associatedCount: 1,
-  },
-  {
-    id: 'org-samjhana',
-    name: 'Samjhana Women’s Collective',
-    location: 'Kathmandu',
-    category: 'Employment & Peer Support',
-    focus: 'Employment readiness and peer support',
-    contactPhone: '+977-01-5550103 (Demo)',
-    contactEmail: 'contact@samjhana.example',
-    status: 'approved',
-    verificationStatus: 'verified',
-    logoUrl: IMAGE_PATHS.ngos.ngo3,
-    caseworkerCount: 2,
-    associatedCount: 2,
-  },
-]
+
+export const opportunities = initialOpportunitiesData

@@ -43,6 +43,7 @@ async function verifyToken(req, auth) {
 function sanitizeNoticeInput(body) {
   const {
     title,
+    nepaliTitle,
     original,
     originalLanguage,
     nepaliTranslation,
@@ -55,10 +56,14 @@ function sanitizeNoticeInput(body) {
     deadline,
     sourceAuthority,
     sourceUrl,
+    contactEmail,
+    contactPhone,
+    referenceNumber,
   } = body;
 
   return {
     title: (typeof title === "string" ? title.trim() : "").slice(0, 300),
+    nepaliTitle: (typeof nepaliTitle === "string" ? nepaliTitle.trim() : "").slice(0, 300),
     original: (typeof original === "string" ? original.trim() : "").slice(0, 10000),
     originalLanguage: ["ne", "en"].includes(originalLanguage) ? originalLanguage : "ne",
     nepaliTranslation: typeof nepaliTranslation === "string" ? nepaliTranslation.trim().slice(0, 5000) : "",
@@ -74,6 +79,9 @@ function sanitizeNoticeInput(body) {
     deadline: typeof deadline === "string" ? deadline.trim().slice(0, 100) : "",
     sourceAuthority: typeof sourceAuthority === "string" ? sourceAuthority.trim().slice(0, 300) : "",
     sourceUrl: typeof sourceUrl === "string" && sourceUrl.trim().startsWith("http") ? sourceUrl.trim().slice(0, 2000) : null,
+    contactEmail: typeof contactEmail === "string" ? contactEmail.trim().slice(0, 254) : "",
+    contactPhone: typeof contactPhone === "string" ? contactPhone.trim().slice(0, 40) : "",
+    referenceNumber: typeof referenceNumber === "string" ? referenceNumber.trim().slice(0, 120) : "",
   };
 }
 
@@ -211,7 +219,7 @@ export async function handleNotices(req, res, { db = adminDb, auth = adminAuth }
     const body = await parseJsonBody(req);
     if (!body) return sendJson(res, 400, { ok: false, error: "Invalid JSON payload" });
 
-    const { noticeId, asDraft } = body;
+    const { noticeId, asDraft, action } = body;
     if (!noticeId || typeof noticeId !== "string") {
       return sendJson(res, 400, { ok: false, error: "noticeId is required" });
     }
@@ -228,27 +236,54 @@ export async function handleNotices(req, res, { db = adminDb, auth = adminAuth }
       return sendJson(res, 403, { ok: false, error: "You can only edit your organization's own notices" });
     }
 
-    // Cannot edit approved+published notices without returning to review
+    if (action === "withdraw") {
+      if (existing.reviewStatus !== "pending_review") {
+        return sendJson(res, 409, { ok: false, error: "Only notices in review can be withdrawn" });
+      }
+      try {
+        await noticeRef.update({
+          publicationStatus: "draft",
+          reviewStatus: "draft",
+          status: "draft",
+          rejectionReason: "",
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          noticeId,
+          publicationStatus: "draft",
+          reviewStatus: "draft",
+          status: "draft",
+        });
+      } catch {
+        return sendJson(res, 500, { ok: false, error: "Failed to withdraw notice" });
+      }
+    }
+
+    const editable = existing.reviewStatus === "draft"
+      || existing.reviewStatus === "rejected"
+      || existing.publicationStatus === "draft"
+      || existing.status === "draft";
+    if (!editable) {
+      return sendJson(res, 409, { ok: false, error: "Only draft or rejected notices can be edited" });
+    }
+
     const fields = sanitizeNoticeInput({ ...existing, ...body });
     if (!fields.title) return sendJson(res, 400, { ok: false, error: "Notice title is required" });
     if (!fields.original) return sendJson(res, 400, { ok: false, error: "Notice original text is required" });
 
-    // If previously approved, editing returns it to review unless archiving
-    const isArchiving = body.publicationStatus === "archived";
-    const wasApproved = existing.reviewStatus === "approved";
-    const publicationStatus = isArchiving ? "archived" : asDraft ? "draft" : "unpublished";
-    const reviewStatus = isArchiving ? existing.reviewStatus : asDraft ? "draft" : "pending_review";
+    const publicationStatus = asDraft ? "draft" : "unpublished";
+    const reviewStatus = asDraft ? "draft" : "pending_review";
 
     try {
       await noticeRef.update({
         ...fields,
         publicationStatus,
         reviewStatus,
-        status: isArchiving ? "archived" : asDraft ? "draft" : "pending_review",
+        status: asDraft ? "draft" : "pending_review",
         rejectionReason: "",
         updatedAt: FieldValue.serverTimestamp(),
-        // Clear publishedAt if returning to review
-        ...(wasApproved && !isArchiving ? { publishedAt: null } : {}),
+        publishedAt: null,
       });
       return sendJson(res, 200, { ok: true, noticeId, publicationStatus, reviewStatus });
     } catch {
@@ -285,6 +320,10 @@ export async function handleNotices(req, res, { db = adminDb, auth = adminAuth }
     if (existing.orgId !== orgId) {
       return sendJson(res, 403, { ok: false, error: "You can only delete your organization's own notices" });
     }
+    if (existing.reviewStatus !== "draft" && existing.reviewStatus !== "rejected"
+      && existing.publicationStatus !== "draft" && existing.status !== "draft") {
+      return sendJson(res, 409, { ok: false, error: "Only draft or rejected notices can be deleted" });
+    }
 
     try {
       await noticeRef.delete();
@@ -307,6 +346,7 @@ function docToNotice(doc) {
   return {
     id: doc.id,
     title: d.title || "",
+    nepaliTitle: d.nepaliTitle || "",
     original: d.original || "",
     originalLanguage: d.originalLanguage || "ne",
     nepaliTranslation: d.nepaliTranslation || d.translation || "",
@@ -321,6 +361,9 @@ function docToNotice(doc) {
     deadline: d.deadline || "",
     sourceAuthority: d.sourceAuthority || d.orgName || "",
     sourceUrl: d.sourceUrl || null,
+    contactEmail: d.contactEmail || "",
+    contactPhone: d.contactPhone || "",
+    referenceNumber: d.referenceNumber || "",
     orgId: d.orgId || "",
     orgName: d.orgName || "",
     publicationStatus: d.publicationStatus || "draft",

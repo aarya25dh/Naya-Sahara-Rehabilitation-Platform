@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+  <rect width="600" height="450" fill="#3A7D44"/>
+  <rect x="0" y="247.50000000000003" width="600" height="202.5" fill="#6AAF73" opacity="0.2"/>
+  <!-- Rolling hills -->
+  <ellipse cx="150.0" cy="292.5" rx="180.0" ry="90.0" fill="#6AAF73" opacity="0.25"/>
+  <ellipse cx="432.0" cy="270.0" rx="192.0" ry="99.0" fill="#6AAF73" opacity="0.3"/>
+  <!-- Sun -->
+  <circle cx="450.0" cy="99.0" r="54.0" fill="#6AAF73" opacity="0.45"/>
+  <!-- Label bar -->
+  <rect x="0" y="360.0" width="600" height="90.0" fill="#3A7D44" opacity="0.65"/>
+  <text x="300" y="405.0" font-family="Georgia,serif" font-size="20.400000000000002" fill="white" text-anchor="middle" dominant-baseline="middle">Emergency Shelter</text>
+</svg>

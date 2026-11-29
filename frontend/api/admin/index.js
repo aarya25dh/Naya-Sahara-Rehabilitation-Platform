@@ -49,9 +49,10 @@ async function verifyPlatformAdmin(req, auth, db) {
   return { authorized: true, adminUid: decoded.uid };
 }
 
-function sanitizeGovNoticeInput(body) {
+function sanitizeNoticeContent(body, categories) {
   const {
     title,
+    nepaliTitle,
     original,
     originalLanguage,
     nepaliTranslation,
@@ -64,24 +65,49 @@ function sanitizeGovNoticeInput(body) {
     deadline,
     sourceAuthority,
     sourceUrl,
+    contactEmail,
+    contactPhone,
+    referenceNumber,
   } = body;
 
   return {
     title: (typeof title === "string" ? title.trim() : "").slice(0, 300),
+    nepaliTitle: (typeof nepaliTitle === "string" ? nepaliTitle.trim() : "").slice(0, 300),
     original: (typeof original === "string" ? original.trim() : "").slice(0, 10000),
     originalLanguage: ["ne", "en"].includes(originalLanguage) ? originalLanguage : "ne",
     nepaliTranslation: typeof nepaliTranslation === "string" ? nepaliTranslation.trim().slice(0, 5000) : "",
     englishTranslation: typeof englishTranslation === "string" ? englishTranslation.trim().slice(0, 5000) : "",
     simplifiedSummary: typeof simplifiedSummary === "string" ? simplifiedSummary.trim().slice(0, 1000) : "",
     translation: typeof translation === "string" ? translation.trim().slice(0, 5000) : "",
-    category: ALLOWED_GOV_CATEGORIES.concat(ALLOWED_NGO_CATEGORIES).includes(category) ? category : "General",
-    sourceType: "government",
-    source: "gov",
+    category: categories.includes(category) ? category : "General",
     location: typeof location === "string" ? location.trim().slice(0, 200) : "Nepal",
     eligibility: typeof eligibility === "string" ? eligibility.trim().slice(0, 500) : "",
     deadline: typeof deadline === "string" ? deadline.trim().slice(0, 100) : "",
     sourceAuthority: typeof sourceAuthority === "string" ? sourceAuthority.trim().slice(0, 300) : "Government of Nepal",
     sourceUrl: typeof sourceUrl === "string" && sourceUrl.trim().startsWith("http") ? sourceUrl.trim().slice(0, 2000) : null,
+    contactEmail: typeof contactEmail === "string" ? contactEmail.trim().slice(0, 254) : "",
+    contactPhone: typeof contactPhone === "string" ? contactPhone.trim().slice(0, 40) : "",
+    referenceNumber: typeof referenceNumber === "string" ? referenceNumber.trim().slice(0, 120) : "",
+  };
+}
+
+function sanitizeGovNoticeInput(body) {
+  return {
+    ...sanitizeNoticeContent(body, ALLOWED_GOV_CATEGORIES.concat(ALLOWED_NGO_CATEGORIES)),
+    sourceType: "government",
+    source: "gov",
+  };
+}
+
+function sanitizeExistingNoticeInput(body, existing) {
+  const isGovernment = existing.source === "gov" || existing.sourceType === "government";
+  const categories = isGovernment
+    ? ALLOWED_GOV_CATEGORIES.concat(ALLOWED_NGO_CATEGORIES)
+    : ALLOWED_NGO_CATEGORIES;
+  return {
+    ...sanitizeNoticeContent(body, categories),
+    sourceType: existing.sourceType || (isGovernment ? "government" : "ngo"),
+    source: existing.source || (isGovernment ? "gov" : "ngo"),
   };
 }
 
@@ -90,6 +116,7 @@ function docToAdminNotice(doc) {
   return {
     id: doc.id,
     title: d.title || "",
+    nepaliTitle: d.nepaliTitle || "",
     original: d.original || "",
     originalLanguage: d.originalLanguage || "ne",
     nepaliTranslation: d.nepaliTranslation || d.translation || "",
@@ -104,6 +131,9 @@ function docToAdminNotice(doc) {
     deadline: d.deadline || "",
     sourceAuthority: d.sourceAuthority || d.orgName || "",
     sourceUrl: d.sourceUrl || null,
+    contactEmail: d.contactEmail || "",
+    contactPhone: d.contactPhone || "",
+    referenceNumber: d.referenceNumber || "",
     orgId: d.orgId || "",
     orgName: d.orgName || "",
     publicationStatus: d.publicationStatus || "draft",
@@ -182,7 +212,7 @@ export async function handleAdminNotices(req, res, { db = adminDb, auth = adminA
         orgName: fields.sourceAuthority || "Government of Nepal",
         publicationStatus,
         reviewStatus,
-        status: "approved",
+        status: asDraft ? "draft" : "published",
         rejectionReason: "",
         createdBy: adminUid,
         reviewedBy: adminUid,
@@ -240,7 +270,7 @@ export async function handleAdminNotices(req, res, { db = adminDb, auth = adminA
           ...fields,
           publicationStatus,
           reviewStatus: "approved",
-          status: "approved",
+          status: asDraft ? "draft" : "published",
           updatedAt: now,
           reviewedBy: adminUid,
           aiGenerated: Boolean(fields.nepaliTranslation || fields.englishTranslation || fields.simplifiedSummary),
@@ -260,8 +290,8 @@ export async function handleAdminNotices(req, res, { db = adminDb, auth = adminA
     }
 
     if (action === "reject") {
-      if (!rejectionReason || typeof rejectionReason !== "string" || rejectionReason.trim().length < 5) {
-        return sendJson(res, 400, { ok: false, error: "A mandatory rejection reason of at least 5 characters is required" });
+      if (!rejectionReason || typeof rejectionReason !== "string" || rejectionReason.trim().length < 10) {
+        return sendJson(res, 400, { ok: false, error: "A mandatory rejection reason of at least 10 characters is required" });
       }
     }
 
@@ -274,6 +304,11 @@ export async function handleAdminNotices(req, res, { db = adminDb, auth = adminA
     const now = FieldValue.serverTimestamp();
     const logId = `log_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     const existing = noticeSnap.data();
+    const existingReviewStatus = existing.reviewStatus || existing.status;
+
+    if ((action === "approve" || action === "reject") && existingReviewStatus !== "pending_review") {
+      return sendJson(res, 409, { ok: false, error: "Only notices awaiting review can be approved or rejected" });
+    }
 
     let updatePayload = { updatedAt: now, reviewedBy: adminUid, reviewedAt: now };
     let auditAction;
@@ -293,14 +328,20 @@ export async function handleAdminNotices(req, res, { db = adminDb, auth = adminA
         break;
 
       case "update": {
-        const fields = sanitizeGovNoticeInput({ ...existing, ...body });
+        const fields = sanitizeExistingNoticeInput({ ...existing, ...body }, existing);
         updatePayload = {
           ...updatePayload,
           ...fields,
         };
-        if (body.publicationStatus) updatePayload.publicationStatus = body.publicationStatus;
-        if (body.reviewStatus) updatePayload.reviewStatus = body.reviewStatus;
-        if (body.status) updatePayload.status = body.status;
+        if (["draft", "published", "unpublished", "archived"].includes(body.publicationStatus)) {
+          updatePayload.publicationStatus = body.publicationStatus;
+        }
+        if (["draft", "pending_review", "approved", "rejected"].includes(body.reviewStatus)) {
+          updatePayload.reviewStatus = body.reviewStatus;
+        }
+        if (["draft", "pending_review", "approved", "published", "rejected", "unpublished", "archived"].includes(body.status)) {
+          updatePayload.status = body.status;
+        }
         auditAction = "NOTICE_UPDATED";
         break;
       }

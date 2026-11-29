@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 533" width="400" height="533">
+  <rect width="400" height="533" fill="#3A4A5C"/>
+  <rect x="0" y="293.15000000000003" width="400" height="239.85" fill="#6B7F94" opacity="0.25"/>
+  <!-- Silhouette -->
+  <ellipse cx="200" cy="186.54999999999998" rx="72.0" ry="72.0" fill="#6B7F94" opacity="0.6"/>
+  <path d="M88.0,383.76 Q200,277.16 312.0,383.76" stroke="#6B7F94" stroke-width="24.0" fill="#6B7F94" opacity="0.4"/>
+  <!-- Initials -->
+  <text x="200" y="202.54" font-family="Georgia,serif" font-size="48.0" fill="#FAF7F4" text-anchor="middle" dominant-baseline="middle" opacity="0.9">AD</text>
+  <!-- Label -->
+  <rect x="0" y="437.06" width="400" height="95.94" fill="#3A4A5C" opacity="0.7"/>
+  <text x="200" y="487.695" font-family="Georgia,serif" font-size="22.0" fill="#FAF7F4" text-anchor="middle" dominant-baseline="middle">Administration</text>
+</svg>
